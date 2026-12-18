@@ -1,0 +1,23 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+d=$(mktemp -d)
+trap 'rm -f "$d"/{probe,p.h,p.c,p.o}; rmdir "$d"' EXIT
+xml=/usr/share/qt6/wayland/protocols/presentation-time/presentation-time.xml
+wayland-scanner client-header "$xml" "$d/p.h"
+wayland-scanner private-code "$xml" "$d/p.c"
+gcc -c "$d/p.c" -o "$d/p.o"
+v=$(pkg-config --modversion Qt6Gui)
+g++ -fPIC -std=c++20 window.cpp "$d/p.o" -I"$d" -I/usr/include/qt6/QtGui/$v -I/usr/include/qt6/QtGui/$v/QtGui -I/usr/include/qt6/QtCore/$v -I/usr/include/qt6/QtCore/$v/QtCore $(pkg-config --cflags --libs Qt6Widgets Qt6Quick wayland-client) -o "$d/probe"
+export QSG_INFO=1 QT_LOGGING_RULES='qt.scenegraph.general=true;qt.scenegraph.renderloop.debug=false'
+for mode in "$@"; do
+ unset QSG_RENDER_LOOP; lib=""
+ case "$mode" in
+ auto) ;;
+ basic-smooth) export QSG_RENDER_LOOP=basic; lib="$PWD/../target/release/libsly_smooth.so";;
+ basic|threaded) export QSG_RENDER_LOOP="$mode";;
+ *) exit 1;;
+ esac
+ echo "mode=$mode"
+ LD_PRELOAD="$lib" "$d/probe" Quick 2>&1 |grep -Ei 'render loop|renderloop|frames=|interval |presentation |backend|threaded'
+done

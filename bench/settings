@@ -1,0 +1,34 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+d=$(mktemp -d)
+trap 'rm -f "$d"/{probe,old,run.log,p.h,p.c,p.o}; rmdir "$d"' EXIT
+xml=/usr/share/qt6/wayland/protocols/presentation-time/presentation-time.xml
+wayland-scanner client-header "$xml" "$d/p.h"
+wayland-scanner private-code "$xml" "$d/p.c"
+gcc -c "$d/p.c" -o "$d/p.o"
+v=$(pkg-config --modversion Qt6Gui)
+g++ -shared -fPIC -std=c++20 settings.cpp "$d/p.o" -I"$d" -I/usr/include/qt6/QtGui/$v -I/usr/include/qt6/QtGui/$v/QtGui -I/usr/include/qt6/QtCore/$v -I/usr/include/qt6/QtCore/$v/QtCore $(pkg-config --cflags --libs Qt6Widgets Qt6QuickWidgets KF6WindowSystem wayland-client) -o "$d/probe"
+for mode in "$@"; do
+ if pgrep -f '^(/usr/bin/)?systemsettings( |$)' >/dev/null; then echo 'Close System Settings first'; exit 1; fi
+ unset QSG_RENDER_LOOP SLY_GLASS NO_BLUR
+ lib=
+ case "$mode" in
+ stock) ;;
+ off) export NO_BLUR=1;;
+ previous) lib="$HOME/.local/lib/sly-scroll/libsly_scroll.so";;
+ previous-off) export NO_BLUR=1; lib="$HOME/.local/lib/sly-scroll/libsly_scroll.so";;
+ scroll) lib="$PWD/../scroll/target/release/libsly_scroll.so";;
+ smooth) lib="$PWD/../target/release/libsly_smooth.so";;
+
+ low) export QSG_RENDER_LOOP=basic; lib="$PWD/../target/release/libsly_smooth.so";;
+ *) exit 1;;
+ esac
+ echo "$mode"
+ SLY_DEBUG=1 LD_PRELOAD="${lib:+$lib:}$d/probe" /usr/bin/systemsettings kcm_landingpage 2>&1 |tee "$d/run.log" |grep -E 'TEST |SlyScroll:|Smooth:|driver|Glass:|blur|background_effect'
+ if [[ $mode == scroll && -n ${WHEEL:-} && -z ${TREE:-} ]]; then
+   count=$(grep -c 'SlyScroll: accepted' "$d/run.log" || true)
+   echo "accepted=$count"
+   [[ $count == 32 ]] || exit 3
+ fi
+done

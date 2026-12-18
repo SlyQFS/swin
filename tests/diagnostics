@@ -1,0 +1,28 @@
+#!/usr/bin/env python3
+"""DRM client accounting without a particular GPU or a desktop session."""
+from pathlib import Path
+import runpy
+
+
+probe = runpy.run_path(str(Path(__file__).resolve().parents[1] / "bench/gpu-apps"))
+client, compare = probe["client"], probe["compare"]
+assert client("pos: 0\nflags: 123") is None
+
+
+def sample(device, cid, ns, memory=""):
+    info = (f"drm-pdev:\t{device}\ndrm-client-id:\t{cid}\n"
+            f"drm-engine-gfx:\t{ns} ns\n{memory}")
+    key, counters, vram = client(info)
+    return key, ("dolphin", counters, vram)
+
+
+a, b = "0000:03:00.0", "0000:0b:00.0"
+first = dict([sample(a, 1, 2000), sample(a, 2, 0), sample(b, 1, 100)])
+fd = sample(a, 1, 20002000, "drm-memory-vram: 2048 KiB\ndrm-resident-vram: 1048576 B")
+last = dict([fd, fd, sample(a, 2, 10000000, "drm-memory-vram: 3 MiB"),
+             sample(b, 1, 90), sample(b, 3, 5000000)])
+mem, load = compare(first, last, 2)
+assert mem["dolphin", a] == {"drm-memory-vram": 5, "drm-resident-vram": 1}
+assert load["dolphin", a] == {"gfx": 1.5}
+assert not mem["dolphin", b] and not load["dolphin", b]
+print("Diagnostics: per-device engine deltas, VRAM units and missing counters passed.")

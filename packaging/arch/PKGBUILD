@@ -1,0 +1,54 @@
+pkgname=swin
+pkgver=1.2.0
+pkgrel=2
+pkgdesc='Per-application Qt animation timing, wheel smoothing and blur for KDE Plasma 6'
+arch=(x86_64)
+depends=(bash coreutils gawk gcc-libs glibc kservice kwindowsystem procps-ng python
+         'qt6-base>=6.8' qt6-declarative systemd)
+makedepends=(cargo gcc pkgconf)
+optdepends=('dolphin: Smooth' 'kate: Smooth' 'ark: Smooth' 'konsole: Smooth'
+            'gwenview: Smooth' 'systemsettings: Scroll and Glass' 'plasma-systemmonitor: Smooth, Scroll and Glass')
+options=(!debug !lto)
+source=("$pkgname-$pkgver.tar.gz")
+sha256sums=('6cd44d10cceef2b8eb213dd88258f76acdf2316c315578e42558ce55959919f5')
+
+build() {
+    cd "$pkgname-$pkgver"
+    local manifest
+    for manifest in Cargo.toml glass/Cargo.toml scroll/Cargo.toml; do
+        cargo build --frozen --release --target-dir "$srcdir/target" --manifest-path "$manifest"
+    done
+}
+
+check() {
+    cd "$pkgname-$pkgver"
+    local manifest
+    for manifest in Cargo.toml glass/Cargo.toml scroll/Cargo.toml; do
+        cargo test --frozen --release --target-dir "$srcdir/target" --manifest-path "$manifest"
+    done
+    bash -n swin
+    bash -n install.sh
+    python -m py_compile desktop preferences.py tui.py
+    ./tests/preferences
+    ./tests/terminal
+    ./tests/shortcut
+    ./tests/diagnostics
+    ./tests/dolphin "$srcdir/target/release/libsly_smooth.so"
+    ./tests/scroll "$srcdir/target/release/libsly_scroll.so"
+    ./tests/glass
+}
+
+package() {
+    cd "$pkgname-$pkgver"
+    local dest="$pkgdir/usr/lib/swin"
+    install -Dm755 -t "$dest" swin desktop \
+        "$srcdir"/target/release/{sly-smooth,libsly_smooth.so,libsly_scroll.so,libsly_glass.so}
+    install -m644 -t "$dest" preferences.py tui.py
+    install -Dm755 -t "$dest/bench" bench/{diagnose,gpu-apps,mouse,resources}
+    install -m644 bench/reports.sh "$dest/bench/"
+    install -d "$pkgdir/usr/bin"
+    ln -s ../lib/swin/swin "$pkgdir/usr/bin/swin"
+    install -Dm644 swin.service "$pkgdir/usr/lib/systemd/user/swin.service"
+    install -Dm644 README.md "$pkgdir/usr/share/doc/swin/README.md"
+    install -Dm644 -t "$pkgdir/usr/share/doc/swin/docs" docs/{swin,terminal}.svg docs/settings.png
+}

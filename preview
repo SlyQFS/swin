@@ -1,0 +1,10 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")"
+if pgrep -f '^(/usr/bin/)?plasma-systemmonitor( |$)' >/dev/null; then echo 'Close System Monitor first'; exit 1; fi
+d=$(mktemp -d)
+trap 'rm -f "$d/libsly_smooth.so" "$d/libsly_glass.so" "$d/libsly_scroll.so"; rmdir "$d"' EXIT
+ln -s "$PWD/target/release/libsly_smooth.so" "$d/"
+ln -s "$PWD/glass/target/release/libsly_glass.so" "$d/"
+ln -s "$PWD/scroll/target/release/libsly_scroll.so" "$d/"
+SLY_QUICK_MODE="${1:-both}" ./target/release/sly-smooth --launch --lib-dir "$d" plasma-systemmonitor

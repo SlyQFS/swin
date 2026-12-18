@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+export RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
+export HOME="$tmp/home" XDG_CONFIG_HOME="$tmp/config" XDG_DATA_HOME="$tmp/desktop data"
+export XDG_RUNTIME_DIR="$tmp/run" PATH="$tmp/bin:$PATH"
+mkdir -p "$HOME/.local/bin" "$tmp/bin" "$tmp/run" "$tmp/source"
+ln -s /usr/bin/true "$tmp/bin/kbuildsycoca6"
+ln -s /usr/bin/true "$tmp/bin/systemctl"
+tar --exclude=target -cf - Cargo.toml Cargo.lock build.rs src glass scroll \
+    swin swin.service desktop preferences.py tui.py install.sh tests/terminal | tar -xf - -C "$tmp/source"
+cd "$tmp/source"
+./install.sh
+./swin install
+"$HOME/.local/bin/swin" config opacity 77
+./swin refresh
+test "$("$HOME/.local/bin/swin" config opacity)" = 77
+shortcut=kglobalaccel/org.kde.plasma-systemmonitor.desktop
+if [[ -x /usr/bin/plasma-systemmonitor && -f /usr/share/$shortcut ]]; then
+    local_file="$XDG_DATA_HOME/$shortcut"
+    grep -Fxq "Exec=$HOME/.local/bin/plasma-systemmonitor" "$local_file"
+    diff -u <(grep -E '^(X-KDE-Shortcuts|Exec)=' "/usr/share/$shortcut") \
+            <(sed "s|^Exec=$HOME/.local/bin/|Exec=|" "$local_file" | grep -E '^(X-KDE-Shortcuts|Exec)=')
+fi
+./tests/terminal "$HOME/.local/bin/swin"
+test -L "$HOME/.local/bin/swin"
+test -f "$XDG_CONFIG_HOME/systemd/user/swin.service"
+test ! -e "$HOME/.config/systemd/user/swin.service"
+test ! -e "$HOME/.local/share"
+if [[ -x /usr/bin/dolphin ]]; then
+    test -f "$XDG_CONFIG_HOME/systemd/user/plasma-dolphin.service.d/80-sly-smooth.conf"
+fi
+./swin uninstall
+test -z "$(find "$HOME/.local" "$XDG_CONFIG_HOME/systemd" -not -type d -print -quit)"
+if [[ -d $XDG_DATA_HOME ]]; then
+    test -z "$(find "$XDG_DATA_HOME" -not -type d -print -quit)"
+fi
+test "$("./swin" config opacity)" = 77
+echo sentinel >"$HOME/.local/bin/swin"
+if ./swin install; then exit 1; fi
+grep -qx sentinel "$HOME/.local/bin/swin"
+echo 'Installation, reinstall, removal and collision checks passed.'

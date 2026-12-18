@@ -1,0 +1,230 @@
+#!/usr/bin/env python3
+"""Manage per-user launchers, respecting files edited outside swin."""
+import hashlib
+import json
+import os
+import pwd
+import re
+import shlex
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+HOME = Path.home()
+ROOT = Path(__file__).resolve().parent
+LOCAL = HOME / ".local"
+
+
+def xdg_home(key, fallback):
+    value = Path(os.environ.get(key, ""))
+    return value if value.is_absolute() else fallback
+
+
+CONFIG = xdg_home("XDG_CONFIG_HOME", HOME / ".config")
+DATA = xdg_home("XDG_DATA_HOME", LOCAL / "share")
+PACKAGED = (ROOT / "sly-smooth").is_file()
+APPS = {
+    "smooth": ("dolphin", "kate", "ark", "konsole", "gwenview"),
+    "quick": ("plasma-systemmonitor",),
+    "scroll": ("systemsettings",),
+}
+LIBS = {
+    "smooth": ("sly-smooth", "libsly_smooth.so"),
+    "quick": ("libsly_smooth.so", "scroll/libsly_scroll.so", "glass/libsly_glass.so"),
+    "scroll": ("scroll/libsly_scroll.so", "glass/libsly_glass.so"),
+}
+DOLPHIN_UNIT = CONFIG / "systemd/user/plasma-dolphin.service.d/80-sly-smooth.conf"
+MONITOR_ID = "org.kde.plasma-systemmonitor.desktop"
+MONITOR_SHORTCUT = DATA / "kglobalaccel" / MONITOR_ID
+
+
+def accelerator_call(method, *args):
+    result = subprocess.run(
+        ["busctl", "--user", "--auto-start=no", "--timeout=2", "--json=short",
+         "call", "org.kde.kglobalaccel", "/component/org_kde_plasma_systemmonitor_desktop",
+         "org.kde.kglobalaccel.Component", method, *args],
+        capture_output=True, check=True, text=True, timeout=3,
+    )
+    return json.loads(result.stdout)["data"][0]
+
+
+def default_monitor_shortcuts():
+    # cleanUp writes preferences. Never deregister custom bindings or actions.
+    expected = {"_launch": [0x11000000], "overview": [], "history": [],
+                "processes": [], "applications": []}
+    try:
+        rows = accelerator_call("allShortcutInfos", "s", "default")
+        if len(rows) != len(expected):
+            return False
+        for action, _, desktop_id, _, context, _, keys, defaults in rows:
+            if (desktop_id != MONITOR_ID or context != "default" or keys != defaults
+                    or keys != expected.pop(action, None)):
+                return False
+        return not expected
+    except (OSError, ValueError, TypeError, LookupError, subprocess.SubprocessError):
+        return False
+
+
+def refresh_kde(reload_monitor):
+    # KWin retains a KService for the lifetime of the shortcut component.
+    # A sycoca rebuild alone cannot replace that cached Exec in a live session.
+    real_home = HOME == Path(pwd.getpwuid(os.getuid()).pw_dir)
+    menu = DATA / "applications" / MONITOR_ID
+    if not menu.is_file():
+        menu = Path("/usr/share/applications") / MONITOR_ID
+    source = menu.read_text() if reload_monitor and menu.is_file() else ""
+    eligible = (re.findall(r"^X-KDE-Shortcuts=(.*)$", source, re.M) == ["Meta+Esc"]
+                and set(re.findall(r"^\[Desktop Action (.+)\]$", source, re.M)) ==
+                {"overview", "history", "processes", "applications"})
+    refresh = eligible and real_home and default_monitor_shortcuts()
+    if refresh:
+        try:
+            accelerator_call("cleanUp")
+        except (OSError, ValueError, TypeError, LookupError, subprocess.SubprocessError):
+            # The component can disappear before its D-Bus reply arrives.
+            pass
+    subprocess.run(["kbuildsycoca6", "--noincremental"], check=True)
+    if refresh:
+        for attempt in range(40):
+            if default_monitor_shortcuts():
+                return
+            # On an already indexed desktop file a forced rebuild can finish
+            # without a change notification. Re-index just our launcher once.
+            if attempt == 10:
+                if menu.parent == DATA / "applications" and not menu.is_symlink():
+                    os.utime(menu)
+                subprocess.run(["kbuildsycoca6", "--noincremental"], check=True)
+            time.sleep(.15)
+        print("swin: System Monitor shortcut refresh pending. Sign out and back in.", file=sys.stderr)
+    elif reload_monitor and real_home:
+        print("swin: Existing shortcuts preserved. Meta+Esc updates at next login.", file=sys.stderr)
+
+
+def desktop_paths(app):
+    if app == "systemsettings":
+        yield Path("applications/systemsettings.desktop")
+        yield Path("applications/kdesystemsettings.desktop")
+    else:
+        yield Path(f"applications/org.kde.{app}.desktop")
+    # KGlobalAccel looks in its own directory for Meta+Esc, including page
+    # actions. The menu launcher alone does not cover this path.
+    if app == "plasma-systemmonitor":
+        yield Path("kglobalaccel") / MONITOR_ID
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def write(path, data, mode):
+    path.parent.mkdir(exist_ok=True, parents=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as handle:
+        temp = Path(handle.name)
+        try:
+            handle.write(data)
+            handle.flush()
+            temp.chmod(mode)
+            temp.replace(path)
+        finally:
+            temp.unlink(missing_ok=True)
+
+
+def wrapper(app, libdir):
+    runtime = ROOT if PACKAGED else LOCAL / "lib/sly-smooth"
+    binary = shlex.quote(str(runtime / "sly-smooth"))
+    return f'''#!/bin/sh
+driver={binary}
+if [ -f "${{XDG_RUNTIME_DIR:-/run/user/$(id -u)}}/swin/ready" ] &&
+   [ -x "$driver" ] && [ -z "${{LD_PRELOAD:-}}" ] && [ "${{SLY_DISABLE:-}}" != 1 ]; then
+    exec "$driver" --launch --lib-dir {shlex.quote(str(libdir))} {app} "$@"
+fi
+exec /usr/bin/{app} "$@"
+'''.encode()
+
+
+def files_for(group, base):
+    files = {}
+    if not PACKAGED:
+        for relative in LIBS[group]:
+            path = Path(relative)
+            source = ROOT / path.parent / "target/release" / path.name
+            files[base / path.name] = (source.read_bytes(), 0o755)
+    for app in APPS[group]:
+        if not Path("/usr/bin", app).is_file():
+            continue
+        launcher = LOCAL / "bin" / app
+        files[launcher] = (wrapper(app, ROOT if PACKAGED else base), 0o755)
+        for relative in desktop_paths(app):
+            source = Path("/usr/share") / relative
+            if not source.is_file():
+                continue
+            pattern = rf"^Exec=(?:/usr/bin/)?{re.escape(app)}(?=\s|$)"
+            text, count = re.subn(pattern, lambda _: f"Exec={launcher}", source.read_text(), flags=re.M)
+            if not count:
+                raise SystemExit(f"Unknown Exec entry in {source}")
+            text = re.sub(r"^DBusActivatable=true$", "DBusActivatable=false", text, flags=re.M)
+            if app == "plasma-systemmonitor" and relative.parent.name == "applications":
+                text = text.replace("[Desktop Entry]\n", "[Desktop Entry]\nX-Swin-Launcher=true\n", 1)
+            files[DATA / relative] = (text.encode(), 0o644)
+        if app == "dolphin":
+            unit = b"[Service]\nExecStart=\nExecStart=%h/.local/bin/dolphin --daemon\n"
+            files[DOLPHIN_UNIT] = (unit, 0o644)
+    return files
+
+
+def plan(group, removing):
+    base = LOCAL / "lib" / f"sly-{group}"
+    state = base / "files.json"
+    if state.is_symlink():
+        raise SystemExit(f"Unexpected symlink: {state}")
+    old = {Path(p): h for p, h in json.loads(state.read_text()).items()} if state.exists() else {}
+    new = {} if removing else files_for(group, base)
+    allowed = {base / Path(name).name for name in LIBS[group]}
+    for app in APPS[group]:
+        allowed.add(LOCAL / "bin" / app)
+        allowed.update(DATA / path for path in desktop_paths(app))
+    if group == "smooth":
+        allowed.add(DOLPHIN_UNIT)
+    for p in old.keys() | new.keys():
+        if p not in allowed or p.is_symlink() or (p.exists() and digest(p.read_bytes()) != old.get(p)):
+            raise SystemExit(f"Already exists or edited: {p}")
+    return state, old, new
+
+
+def main(action):
+    if action not in ("check", "install", "check-undo", "undo", "refresh-shortcut"):
+        raise SystemExit("Usage: desktop check | install | check-undo | undo | refresh-shortcut")
+    if any(c.isspace() or c in ':%"$`\\' for c in str(HOME)):
+        raise SystemExit("swin requires a home path without spaces or shell separators.")
+    removing = action in ("undo", "check-undo")
+    # Check every group before touching any launcher or dropping stale entries.
+    plans = [plan(group, removing) for group in APPS]
+    if action.startswith("check"):
+        return
+    if action == "refresh-shortcut" and not any(MONITOR_SHORTCUT in old for _, old, _ in plans):
+        raise SystemExit("System Monitor shortcut is not installed")
+    reload_monitor = False
+    for state, old, new in plans:
+        if MONITOR_SHORTCUT in new or MONITOR_SHORTCUT in old:
+            reload_monitor = (action == "refresh-shortcut" or MONITOR_SHORTCUT not in new
+                              or old.get(MONITOR_SHORTCUT) != digest(new[MONITOR_SHORTCUT][0]))
+        for path, (data, mode) in new.items():
+            write(path, data, mode)
+        for path in old.keys() - new.keys():
+            path.unlink(missing_ok=True)
+        if removing:
+            state.unlink(missing_ok=True)
+        else:
+            hashes = {str(p): digest(data) for p, (data, _) in new.items()}
+            write(state, json.dumps(hashes, indent=2).encode(), 0o600)
+    subprocess.run(["systemctl", "--user", "daemon-reload"], check=True)
+    refresh_kde(reload_monitor)
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1] if len(sys.argv) == 2 else "")
+    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+        sys.exit(f"swin: {exc}")

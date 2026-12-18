@@ -1,0 +1,36 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+d=$(mktemp -d)
+trap 'rm -f "$d"/{probe,old,p.h,p.c,p.o}; rmdir "$d"' EXIT
+xml=/usr/share/qt6/wayland/protocols/presentation-time/presentation-time.xml
+wayland-scanner client-header "$xml" "$d/p.h"
+wayland-scanner private-code "$xml" "$d/p.c"
+gcc -c "$d/p.c" -o "$d/p.o"
+v=$(pkg-config --modversion Qt6Gui)
+g++ -shared -fPIC -std=c++20 monitor.cpp "$d/p.o" -I"$d" -I/usr/include/qt6/QtGui/$v -I/usr/include/qt6/QtGui/$v/QtGui -I/usr/include/qt6/QtCore/$v -I/usr/include/qt6/QtCore/$v/QtCore $(pkg-config --cflags --libs Qt6Widgets Qt6QuickWidgets wayland-client) -o "$d/probe"
+if (( $# == 0 )); then set -- stock both; fi
+duration=${SLY_DURATION:-150}
+for mode in "$@"; do
+ if pgrep -f '^(/usr/bin/)?plasma-systemmonitor( |$)' >/dev/null; then echo 'Close System Monitor first'; exit 1; fi
+ unset QSG_RENDER_LOOP SLY_GLASS
+ lib=
+ case "$mode" in
+ stock) ;;
+ glass) lib="$PWD/../glass/target/release/libsly_glass.so";;
+ low|both|legacy)
+   export QSG_RENDER_LOOP=basic
+   lib="$PWD/../target/release/libsly_smooth.so"
+   if [[ $mode != legacy && $duration != off ]]; then
+     lib="$lib:$PWD/../scroll/target/release/libsly_scroll.so"
+   fi
+   if [[ $mode != low ]]; then lib="$lib:$PWD/../glass/target/release/libsly_glass.so"; fi;;
+ *) exit 1;;
+ esac
+ echo "$mode"
+ IFS=: read -ra paths <<< "$lib"
+ for path in "${paths[@]}"; do
+   [[ -r $path ]] || { echo "Missing $path. Run ./swin build first." >&2; exit 1; }
+ done
+ SLY_DEBUG=1 SLY_DURATION="$duration" LD_PRELOAD="${lib:+$lib:}$d/probe" /usr/bin/plasma-systemmonitor --page-id "${PAGE:-processes.page}" 2>&1 |grep -E 'TEST |Smooth:|SlyScroll: accepted|driver|Glass:|blur|background_effect'
+done

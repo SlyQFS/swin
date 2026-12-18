@@ -1,0 +1,21 @@
+#!/bin/sh
+set -eu
+lib=$(realpath "${1:?pass path to libsly_smooth.so}")
+dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+c++ -fPIC -no-pie "$dir/dolphin.cpp" -o "$tmp/probe" $(pkg-config --cflags --libs Qt6Widgets)
+for speed in 50 100 200; do
+  for rate in 60 100 144; do
+    echo "speed=$speed rate=$rate"
+    output=$(env HOME="$tmp" XDG_RUNTIME_DIR="$tmp" DBUS_SESSION_BUS_ADDRESS=disabled: QT_QPA_PLATFORM=offscreen LD_PRELOAD="$lib" SLY_RATE="$rate" SLY_ANIMATION_SPEED="$speed" "$tmp/probe")
+    echo "$output"
+    echo "$output" | awk -v speed="$speed" -v rate="$rate" '
+      /^run=/ {
+        n++; split($2,t,"="); split($3,c,"="); split($4,v,"=");
+        ms=t[2]+0; changes=c[2]+0; expected=40000/speed;
+        if(ms < expected*0.85 || ms > expected*1.25 || v[2]+0 != 1 || changes < expected*rate/1000*0.65) bad=1
+      }
+      END { if(n != 2 || bad) exit 1 }'
+  done
+done

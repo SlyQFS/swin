@@ -1,0 +1,15 @@
+[Unit]
+Description=swin session integration for KDE applications
+PartOf=graphical-session.target
+Before=graphical-session-pre.target plasma-dolphin.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+RuntimeDirectory=swin
+RuntimeDirectoryMode=0700
+ExecStart=/usr/bin/touch %t/swin/ready
+ExecStop=/usr/bin/rm -f %t/swin/ready
+
+[Install]
+WantedBy=graphical-session-pre.target

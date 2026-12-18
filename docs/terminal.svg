@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="616" viewBox="0 -20 960 616" role="img" aria-labelledby="name description">
+  <title id="name">swin · Preferences</title>
+  <desc id="description">Dolphin, Animation speed 100%. Снимок меню 80 на 24.</desc>
+  <rect y="-20" width="960" height="616" rx="14" fill="#19161f"/>
+  <g font-family="DejaVu Sans Mono,monospace" font-size="20" fill="#e9e4ed" xml:space="preserve">
+    <text x="36" y="19" fill="#ff87af" font-weight="bold" textLength="48" lengthAdjust="spacingAndGlyphs">swin</text>
+    <text x="120" y="19" fill="#ff87af" font-weight="bold" textLength="132" lengthAdjust="spacingAndGlyphs">Preferences</text>
+    <text x="744" y="19" fill="#bcb4c7" textLength="168" lengthAdjust="spacingAndGlyphs">Local settings</text>
+    <text x="36" y="43" fill="#ff87af" font-weight="bold" textLength="120" lengthAdjust="spacingAndGlyphs">Qt Widgets</text>
+    <text x="60" y="67" textLength="204" lengthAdjust="spacingAndGlyphs">Widget animations</text>
+    <text x="840" y="67" textLength="72" lengthAdjust="spacingAndGlyphs">Smooth</text>
+    <text x="60" y="91" textLength="144" lengthAdjust="spacingAndGlyphs">Refresh rate</text>
+    <text x="840" y="91" textLength="72" lengthAdjust="spacingAndGlyphs">100 Hz</text>
+    <text x="36" y="115" fill="#ff87af" font-weight="bold" textLength="180" lengthAdjust="spacingAndGlyphs">System Settings</text>
+    <text x="60" y="139" textLength="180" lengthAdjust="spacingAndGlyphs">Wheel scrolling</text>
+    <text x="840" y="139" textLength="72" lengthAdjust="spacingAndGlyphs">Smooth</text>
+    <text x="60" y="163" textLength="180" lengthAdjust="spacingAndGlyphs">Scroll duration</text>
+    <g transform="translate(0 156)" fill="#ff87af" stroke="#ff87af"><path d="M324 0H738" stroke-width="4"/><circle cx="738" r="5"/><path d="M738 0H744" stroke="#e9e4ed" stroke-width="1.5"/></g>
+    <text x="840" y="163" textLength="72" lengthAdjust="spacingAndGlyphs">160 ms</text>
+    <text x="60" y="187" textLength="120" lengthAdjust="spacingAndGlyphs">Glass blur</text>
+    <text x="888" y="187" textLength="24" lengthAdjust="spacingAndGlyphs">On</text>
+    <text x="60" y="211" textLength="156" lengthAdjust="spacingAndGlyphs">Glass opacity</text>
+    <g transform="translate(0 204)" fill="#ff87af" stroke="#ff87af"><path d="M324 0H486" stroke-width="4"/><circle cx="486" r="5"/><path d="M486 0H744" stroke="#e9e4ed" stroke-width="1.5"/></g>
+    <text x="876" y="211" textLength="36" lengthAdjust="spacingAndGlyphs">80%</text>
+    <text x="36" y="235" fill="#ff87af" font-weight="bold" textLength="168" lengthAdjust="spacingAndGlyphs">System Monitor</text>
+    <text x="60" y="259" textLength="156" lengthAdjust="spacingAndGlyphs">Smooth timing</text>
+    <text x="888" y="259" textLength="24" lengthAdjust="spacingAndGlyphs">On</text>
+    <text x="60" y="283" textLength="180" lengthAdjust="spacingAndGlyphs">Table scrolling</text>
+    <g transform="translate(0 276)" fill="#ff87af" stroke="#ff87af"><path d="M324 0H678" stroke-width="4"/><circle cx="678" r="5"/><path d="M678 0H744" stroke="#e9e4ed" stroke-width="1.5"/></g>
+    <text x="840" y="283" textLength="72" lengthAdjust="spacingAndGlyphs">150 ms</text>
+    <text x="60" y="307" textLength="168" lengthAdjust="spacingAndGlyphs">Wheel distance</text>
+    <text x="864" y="307" textLength="48" lengthAdjust="spacingAndGlyphs">Auto</text>
+    <text x="60" y="331" textLength="120" lengthAdjust="spacingAndGlyphs">Glass blur</text>
+    <text x="888" y="331" textLength="24" lengthAdjust="spacingAndGlyphs">On</text>
+    <text x="60" y="355" textLength="156" lengthAdjust="spacingAndGlyphs">Glass opacity</text>
+    <g transform="translate(0 348)" fill="#ff87af" stroke="#ff87af"><path d="M324 0H486" stroke-width="4"/><circle cx="486" r="5"/><path d="M486 0H744" stroke="#e9e4ed" stroke-width="1.5"/></g>
+    <text x="876" y="355" textLength="36" lengthAdjust="spacingAndGlyphs">80%</text>
+    <text x="60" y="379" textLength="192" lengthAdjust="spacingAndGlyphs">Table background</text>
+    <text x="780" y="379" textLength="132" lengthAdjust="spacingAndGlyphs">Fixed glass</text>
+    <text x="36" y="403" fill="#ff87af" font-weight="bold" textLength="84" lengthAdjust="spacingAndGlyphs">Dolphin</text>
+    <text x="60" y="427" textLength="168" lengthAdjust="spacingAndGlyphs">Animation rate</text>
+    <text x="792" y="427" textLength="120" lengthAdjust="spacingAndGlyphs">Qt Widgets</text>
+    <rect x="36" y="432" width="888" height="24" fill="#ff87af"/>
+    <text x="36" y="451" fill="#151019" textLength="204" lengthAdjust="spacingAndGlyphs">› Animation speed</text>
+    <g transform="translate(0 444)" fill="#151019" stroke="#151019"><path d="M324 0H462" stroke-width="4"/><circle cx="462" r="5"/><path d="M462 0H744" stroke="#151019" stroke-width="1.5"/></g>
+    <text x="864" y="451" fill="#151019" textLength="48" lengthAdjust="spacingAndGlyphs">100%</text>
+    <text x="36" y="475" fill="#ff87af" font-weight="bold" textLength="168" lengthAdjust="spacingAndGlyphs">Plasma session</text>
+    <text x="60" y="499" textLength="180" lengthAdjust="spacingAndGlyphs">Current session</text>
+    <text x="888" y="499" textLength="24" lengthAdjust="spacingAndGlyphs">On</text>
+    <text x="60" y="523" textLength="168" lengthAdjust="spacingAndGlyphs">Start at login</text>
+    <text x="888" y="523" textLength="24" lengthAdjust="spacingAndGlyphs">On</text>
+    <text x="36" y="547" fill="#bcb4c7" textLength="636" lengthAdjust="spacingAndGlyphs">50 to 200%. Higher values shorten Dolphin animations.</text>
+    <text x="36" y="571" fill="#bcb4c7" textLength="84" lengthAdjust="spacingAndGlyphs">↑↓ Move</text>
+    <text x="156" y="571" fill="#bcb4c7" textLength="108" lengthAdjust="spacingAndGlyphs">←→ Change</text>
+    <text x="300" y="571" fill="#bcb4c7" textLength="120" lengthAdjust="spacingAndGlyphs">Enter Edit</text>
+    <text x="456" y="571" fill="#bcb4c7" textLength="72" lengthAdjust="spacingAndGlyphs">U Undo</text>
+    <text x="564" y="571" fill="#bcb4c7" textLength="72" lengthAdjust="spacingAndGlyphs">S Save</text>
+    <text x="672" y="571" fill="#bcb4c7" textLength="84" lengthAdjust="spacingAndGlyphs">R Reset</text>
+    <text x="792" y="571" fill="#bcb4c7" textLength="72" lengthAdjust="spacingAndGlyphs">Q Quit</text>
+  </g>
+</svg>

@@ -1,0 +1,18 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")"
+d=$(mktemp -d)
+trap 'rm -rf "$d"' EXIT
+c++ -std=c++20 -fPIC -Wall -Wextra -O2 scroll.cpp -o "$d/probe" $(pkg-config --libs --cflags Qt6QuickWidgets Qt6Quick Qt6Test)
+status=0
+for profile in systemsettings plasma-systemmonitor custom; do
+  app=$profile
+  step=auto
+  if [[ $profile == custom ]]; then app=plasma-systemmonitor; step=45; fi
+  env -i LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 HOME="$d" PATH=/usr/bin:/bin TMPDIR="$d" XDG_RUNTIME_DIR="$d" \
+      QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QSG_RENDER_LOOP=basic \
+      QT_QUICK_CONTROLS_STYLE=Basic QML_DISABLE_DISK_CACHE=1 \
+      SLY_MONITOR_STEP="$step" \
+      LD_PRELOAD="${1:-$PWD/../scroll/target/release/libsly_scroll.so}" "$d/probe" "$app" || status=1
+done
+exit "$status"

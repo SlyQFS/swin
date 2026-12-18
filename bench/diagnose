@@ -1,0 +1,48 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+source ./reports.sh
+dir=$(mktemp -d "$reports/app-profile-XXXXXXXX")
+echo "$dir"
+./resources 20 >"$dir/process.csv" & a=$!
+./gpu-apps "$dir/graphics.csv" >"$dir/engines.csv" & b=$!
+python3 - >"$dir/gpu.csv" <<'PY'
+from collections import defaultdict
+from pathlib import Path
+import math
+import statistics
+import time
+
+# A machine can have both integrated and discrete graphics. Keep PCI IDs
+# aligned with the per-process fdinfo report, even without a power sensor.
+sensors = {}
+for card in Path("/sys/class/drm").glob("card[0-9]*"):
+    if not card.name[4:].isdecimal():
+        continue
+    device = (card / "device").resolve()
+    for metric, filename, scale in (("busy_pct", "gpu_busy_percent", 1),
+                                     ("VRAM_MiB", "mem_info_vram_used", 2**20),
+                                     ("watts", "hwmon/hwmon*/power1_average", 1e6),
+                                     ("MHz", "hwmon/hwmon*/freq1_input", 1e6)):
+        path = next(device.glob(filename), None)
+        if path:
+            sensors[device.name, metric] = (path, scale)
+readings = defaultdict(list)
+start = time.monotonic()
+for i in range(100 if sensors else 0):
+    for key, (path, scale) in sensors.items():
+        try:
+            readings[key].append(int(path.read_text()) / scale)
+        except (OSError, ValueError):
+            pass
+    time.sleep(max(0, start + (i + 1) * .2 - time.monotonic()))
+print("pci,metric,mean,p95")
+for (pci, metric), values in sorted(readings.items()):
+    if values:
+        p95 = sorted(values)[math.ceil(.95 * len(values)) - 1]
+        print(f"{pci},{metric},{statistics.mean(values):.2f},{p95:.2f}")
+PY
+wait "$a";wait "$b"
+free -h >"$dir/memory.txt"
+cat /proc/pressure/{cpu,memory,io} >"$dir/pressure.txt"
+cat "$dir"/*.csv

@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Run real QML and Rust without touching the current Plasma session.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+rustc --edition 2024 --crate-type lib --emit=obj -C opt-level=2 -C panic=abort \
+    glass/src/lib.rs -o "$tmp/alpha.o"
+moc=$(pkg-config --variable=libexecdir Qt6Core)/moc
+[[ -x $moc ]] || moc=$(command -v moc6 || command -v moc)
+"$moc" tests/glass.cpp -o "$tmp/glass.moc"
+c++ -std=c++20 -fPIC -I"$tmp" tests/glass.cpp "$tmp/alpha.o" \
+    $(pkg-config --cflags --libs Qt6Quick Qt6QuickWidgets Qt6Test KF6WindowSystem) -o "$tmp/glass"
+unset DISPLAY WAYLAND_DISPLAY LD_PRELOAD SLY_OPACITY SLY_TABLE_BACKGROUND SLY_SETTINGS_OPACITY
+export HOME="$tmp" XDG_RUNTIME_DIR="$tmp" XDG_CONFIG_HOME="$tmp/config" XDG_CACHE_HOME="$tmp/cache"
+export DBUS_SESSION_BUS_ADDRESS=disabled: QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME=generic
+export QT_QUICK_BACKEND=software QSG_RENDER_LOOP=basic QML_DISABLE_DISK_CACHE=1 QT_QUICK_CONTROLS_STYLE=Basic
+timeout 30s "$tmp/glass"

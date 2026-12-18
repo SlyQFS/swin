@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+"""Read CPU and proportional memory without collecting command lines."""
+import csv,os,time,sys
+from pathlib import Path
+from collections import Counter
+def sample():
+    result={}
+    for p in Path('/proc').glob('[0-9]*'):
+        try:
+            if p.stat().st_uid!=os.getuid():continue
+            fields=(p/'stat').read_text().rsplit(')',1)[1].split()
+            try:name=(p/'exe').resolve(strict=True).name
+            except OSError:name=(p/'comm').read_text().strip()
+            result[p,fields[19]]=(int(fields[11])+int(fields[12]),name)
+        except OSError:pass
+    return result
+start=sample()
+t=time.monotonic()
+time.sleep(float(sys.argv[1]) if len(sys.argv)>1 else 10)
+end=sample()
+elapsed=time.monotonic()-t
+cpu=Counter()
+mem=Counter()
+for key,(ticks,name) in end.items():
+    if key not in start:continue
+    cpu[name]+=(ticks-start[key][0])*100/elapsed/os.sysconf('SC_CLK_TCK')
+    try:
+        for line in (key[0]/'smaps_rollup').read_text().splitlines():
+            if line.startswith('Pss:'):mem[name]+=int(line.split()[1])/1024
+    except OSError:pass
+writer = csv.writer(sys.stdout, lineterminator="\n")
+writer.writerow(("name", "CPU_one_core_percent", "PSS_MiB"))
+focus = {"dolphin", "systemsettings", "plasma-systemmonitor", "kwin_wayland", "kwin_x11",
+         "kate", "ark", "konsole", "gwenview"}
+names = [k for k, _ in cpu.most_common(12) + mem.most_common(12)]
+for n in dict.fromkeys(names + sorted(focus.intersection(cpu))):
+    writer.writerow((n, f"{cpu[n]:.1f}", f"{mem[n]:.1f}" if n in mem else "unavailable"))

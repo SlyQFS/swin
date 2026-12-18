@@ -1,0 +1,8 @@
+/target/
+/glass/target/
+/scroll/target/
+__pycache__/
+/packaging/arch/src/
+/packaging/arch/pkg/
+/packaging/arch/*.tar.*
+/packaging/arch/*.log

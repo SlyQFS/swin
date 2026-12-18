@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Test the archive without installing it on the machine or changing a Plasma session.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+if (( $# == 0 )); then
+    version=$(awk -F= '/^pkgver=/{print $2}' packaging/arch/PKGBUILD)
+    release=$(awk -F= '/^pkgrel=/{print $2}' packaging/arch/PKGBUILD)
+    set -- "packaging/arch/swin-$version-$release-x86_64.pkg.tar.zst"
+fi
+[[ $# == 1 && -f $1 ]] || { echo "Usage: tests/package [package.pkg.tar.zst]" >&2; exit 2; }
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+export HOME="$tmp/home" XDG_CONFIG_HOME="$tmp/config" XDG_DATA_HOME="$tmp/desktop data"
+export XDG_RUNTIME_DIR="$tmp/run" PATH="$tmp/bin:/usr/bin"
+mkdir -p "$HOME/.local/bin" "$tmp/bin" "$tmp/run" "$tmp/root"
+ln -s /usr/bin/true "$tmp/bin/kbuildsycoca6"
+ln -s /usr/bin/true "$tmp/bin/systemctl"
+bsdtar -xf "$1" -C "$tmp/root"
+cmd="$tmp/root/usr/bin/swin"
+runtime="$tmp/root/usr/lib/swin"
+test -x "$cmd"
+test -f "$tmp/root/usr/lib/systemd/user/swin.service"
+for doc in README.md docs/{swin,terminal}.svg docs/settings.png; do
+    cmp "$doc" "$tmp/root/usr/share/doc/swin/$doc"
+done
+"$runtime/sly-smooth" --help
+for lib in smooth glass scroll; do
+    test -r "$runtime/libsly_$lib.so"
+done
+echo sentinel >"$HOME/.local/bin/swin"
+if "$cmd" install; then exit 1; fi
+grep -qx sentinel "$HOME/.local/bin/swin"
+rm "$HOME/.local/bin/swin"
+"$cmd" install
+"$cmd" install
+"$cmd" config duration 105
+"$cmd" config monitor_duration 135
+"$cmd" config monitor_step 50
+"$cmd" config table_background native
+"$cmd" refresh
+test "$("$cmd" config duration)" = 105
+test "$("$cmd" config monitor_duration)" = 135
+test "$("$cmd" config monitor_step)" = 50
+test "$("$cmd" config table_background)" = native
+"./tests/terminal" "$cmd"
+test ! -e "$HOME/.local/bin/swin"
+test ! -e "$HOME/.config/systemd/user/swin.service"
+test ! -e "$XDG_CONFIG_HOME/systemd/user/swin.service"
+test ! -e "$HOME/.local/share"
+if [[ -x /usr/bin/dolphin ]]; then
+    test -f "$XDG_CONFIG_HOME/systemd/user/plasma-dolphin.service.d/80-sly-smooth.conf"
+fi
+test -z "$(find "$HOME" -name '*.so' -print -quit)"
+if [[ -x /usr/bin/plasma-systemmonitor && -f /usr/share/kglobalaccel/org.kde.plasma-systemmonitor.desktop ]]; then
+    grep -Fxq "Exec=$HOME/.local/bin/plasma-systemmonitor" \
+        "$XDG_DATA_HOME/kglobalaccel/org.kde.plasma-systemmonitor.desktop"
+fi
+for app in dolphin kate ark konsole gwenview systemsettings plasma-systemmonitor; do
+    if [[ -x /usr/bin/$app ]]; then
+        test -x "$HOME/.local/bin/$app"
+        grep -Fq "$runtime" "$HOME/.local/bin/$app"
+        bash -n "$HOME/.local/bin/$app"
+    fi
+done
+"$cmd" uninstall
+test "$("$cmd" config duration)" = 105
+test -z "$(find "$HOME" -not -type d -print -quit)"
+test ! -e "$XDG_CONFIG_HOME/systemd/user/plasma-dolphin.service.d/80-sly-smooth.conf"
+if [[ -d $XDG_DATA_HOME ]]; then
+    test -z "$(find "$XDG_DATA_HOME" -not -type d -print -quit)"
+fi
+test -x "$cmd"
+echo "Package layout, collision, reinstall and removal checks passed."

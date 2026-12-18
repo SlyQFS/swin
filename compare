@@ -1,0 +1,24 @@
+#!/bin/bash
+set -eu
+root=$(cd "$(dirname "$0")" && pwd)
+cd "$root/bench"
+source ./reports.sh
+d=$(mktemp -d)
+trap 'rm -f "$d"/{probe,old,p.h,p.c,p.o}; rmdir "$d"' EXIT
+xml=/usr/share/qt6/wayland/protocols/presentation-time/presentation-time.xml
+wayland-scanner client-header "$xml" "$d/p.h"
+wayland-scanner private-code "$xml" "$d/p.c"
+gcc -c "$d/p.c" -o "$d/p.o"
+v=$(pkg-config --modversion Qt6Gui)
+g++ -shared -fPIC -std=c++20 dolphin.cpp "$d/p.o" -I"$d" -I/usr/include/qt6/QtGui/$v -I/usr/include/qt6/QtGui/$v/QtGui -I/usr/include/qt6/QtCore/$v -I/usr/include/qt6/QtCore/$v/QtCore $(pkg-config --cflags --libs Qt6Widgets Qt6Quick wayland-client) -o "$d/probe"
+g++ -shared -fPIC -std=c++20 smooth.cpp $(pkg-config --cflags --libs Qt6Widgets) -o "$d/old"
+for mode in "$@"; do
+ case "$mode" in
+ old) lib=$d/old;;
+ stock) lib=;;
+ new) lib=$root/target/release/libsly_smooth.so;;
+ esac
+ echo "$mode"
+ SLY_DEBUG=1 TEST_WHEEL=1 LD_PRELOAD="${lib:+$lib:}$d/probe" /usr/bin/dolphin --new-window /usr/bin 2>&1 | tee "$reports/compare-$mode-$(date +%s).txt" |grep -E 'unique=|position=|Smooth:'
+done
+rm "$d/old"

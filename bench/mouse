@@ -1,0 +1,8 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+source ./reports.sh
+if pgrep -x systemsettings >/dev/null; then echo 'Close System Settings first'; exit 1; fi
+out="$reports"/physical-wheel-$(date +%s).txt
+echo "Scroll Quick Settings and the sidebar, then close System Settings. Report: $out"
+SLY_DEBUG=1 "$HOME/.local/bin/systemsettings" kcm_landingpage 2>&1 |awk '/^SlyScroll:/ {print;fflush(); if ($2=="accepted")n++; else if ($2=="input")i++} END {print "input",i+0,"accepted",n+0}' |tee "$out"

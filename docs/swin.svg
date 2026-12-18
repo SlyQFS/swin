@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1440" height="420" viewBox="0 0 1440 420" role="img" aria-labelledby="name description">
+  <title id="name">swin</title>
+  <desc id="description">Рукописная розовая s над зачёркнутой k в слове kwin. Справа плавная волна расходится на отдельные фазы движения.</desc>
+  <defs>
+    <linearGradient id="paper" x2="1" y2=".25">
+      <stop stop-color="#18141e"/><stop offset=".45" stop-color="#1b1522"/><stop offset="1" stop-color="#402036"/>
+    </linearGradient>
+    <linearGradient id="silk" x1=".1" y1=".4" x2=".95" y2=".18">
+      <stop stop-color="#60203f"/><stop offset=".35" stop-color="#ed538f"/><stop offset=".56" stop-color="#ffabcd"/>
+      <stop offset=".75" stop-color="#cb366e"/><stop offset=".94" stop-color="#ff79a7"/><stop offset="1" stop-color="#ffb5ce"/>
+    </linearGradient>
+    <linearGradient id="fold" x1=".12" y1=".72" x2=".94" y2=".06">
+      <stop stop-color="#291727"/><stop offset=".31" stop-color="#a42e61"/><stop offset=".56" stop-color="#fa6899"/>
+      <stop offset=".8" stop-color="#ffb7d0"/><stop offset="1" stop-color="#fc7caa"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" y1=".5" x2="1" y2=".4">
+      <stop stop-color="#ff9bbc" stop-opacity="0"/><stop offset=".36" stop-color="#ff8fab" stop-opacity=".85"/>
+      <stop offset="1" stop-color="#ffe2ea"/>
+    </linearGradient>
+    <linearGradient id="type" x2=".18" y2="1">
+      <stop stop-color="#ffe0ef"/><stop offset="1" stop-color="#ff95c0"/>
+    </linearGradient>
+    <path id="arc" d="M473 491 C755 471 781 37 992 94 S1160 452 1496 -40"/>
+    <g id="strokes" fill="none" stroke="url(#edge)" stroke-width="1.45">
+      <use xlink:href="#arc"/>
+      <use xlink:href="#arc" x="7" y="10"/>
+      <use xlink:href="#arc" x="14" y="20"/>
+      <use xlink:href="#arc" x="21" y="30"/>
+      <use xlink:href="#arc" x="28" y="40"/>
+      <use xlink:href="#arc" x="35" y="50"/>
+      <use xlink:href="#arc" x="42" y="60"/>
+      <use xlink:href="#arc" x="49" y="70"/>
+    </g>
+  </defs>
+  <rect width="1440" height="420" fill="url(#paper)"/>
+  <use xlink:href="#strokes" transform="translate(-84 -120)" opacity=".29"/>
+  <use xlink:href="#strokes" transform="translate(-28 -40)" opacity=".54"/>
+  <path fill="url(#silk)" d="M531 470C786 432 809 45 1007 111C1167 164 1196 420 1506 -36L1498 365C1315 586 1191 449 1079 274C914 18 843 459 615 499Z"/>
+  <path fill="url(#fold)" d="M666 502C874 340 1034 505 1198 219C1284 68 1355 -36 1502 -66L1526 194C1310 113 1287 558 1012 531Z"/>
+  <path fill="#221523" d="M807 479C1103 434 1169 484 1310 221Q1406 43 1528 67L1511 503Z"/>
+  <use xlink:href="#strokes" transform="translate(114 165)" opacity=".45"/>
+  <use xlink:href="#strokes" transform="translate(170 245)" opacity=".25"/>
+  <path d="M691 455C865 363 1045 489 1198 219C1284 68 1355 -36 1502 -66" stroke="#ffe0eb" stroke-width="1.6" fill="none"/>
+  <g id="mark">
+    <g transform="translate(204 322) scale(1.02) skewX(-11)">
+      <path fill="#b46b91" d="M0 0V-167H40V-73L80-118H116L80-66L110 0H66L49-39L40-30V0Z"/>
+      <g fill="url(#type)">
+        <path d="M121-118H161L170-49L192-118H226L246-49L256-118H295L267 0H226L208-64L188 0H147Z"/>
+        <path d="M305 0V-118H345V0Z"/>
+        <circle cx="325" cy="-151" r="22"/>
+        <path d="M365 0V-118H403V-103C411-114 424-121 440-121C470-121 485-102 485-71V0H445V-64Q445-86 427-86C414-86 405-77 405-60V0Z"/>
+      </g>
+    </g>
+    <g fill="#ff538f" transform="translate(-178 50) scale(1.025)">
+      <path d="M333 290Q392 210 502 118Q518 106 533 108Q543 111 533 120C470 163 406 233 347 284L337 289L328 297Z"/>
+      <path d="M340 136C376 150 463 248 480 279Q483 288 473 283C437 242 375 177 336 150Q325 141 340 136Z"/>
+    </g>
+    <path fill="#ff629c" transform="translate(-281 11) scale(1.32)" d="M380 64C382 42 345 49 313 68C287 83 293 94 322 91L351 88C400 85 371 122 313 138C297 143 277 141 282 130Q286 123 295 121Q288 129 304 126C333 120 361 103 355 101C340 99 316 107 299 104C260 96 294 60 337 44C367 33 396 36 395 54Q393 66 372 77Q381 67 380 64Z"/>
+  </g>
+</svg>

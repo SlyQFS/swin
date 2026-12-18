@@ -1,0 +1,96 @@
+#!/bin/bash
+set -euo pipefail
+root=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+cd "$root"
+unit=swin.service
+link="$HOME/.local/bin/swin"
+config_home=${XDG_CONFIG_HOME:-}
+[[ $config_home == /* ]] || config_home="$HOME/.config"
+dest="$config_home/systemd/user/$unit"
+packaged=false
+[[ ! -x "$root/sly-smooth" ]] || packaged=true
+check_layout(){
+   if "$packaged"; then
+     if [[ -e $link || -L $link || -e $dest || -L $dest ]]; then
+       echo "Local installation detected. Check $link and $dest. Run ~/.local/bin/swin uninstall before switching to pacman." >&2
+       exit 1
+     fi
+   elif [[ -x /usr/lib/swin/sly-smooth && ! -e $dest ]]; then
+     echo 'Use /usr/bin/swin install or remove the pacman package first.' >&2
+     exit 1
+   fi
+}
+ctl(){ systemctl --user "$@"; }
+command=${1:-status}
+if (( $# == 0 )) && [[ -t 0 && -t 1 && ${TERM:-dumb} != dumb ]]; then
+   command=ui
+fi
+case "$command" in
+ ui|tui) exec python3 -B "$root/tui.py";;
+ config) shift; exec python3 -B "$root/preferences.py" "$@";;
+ -h|--help|help)
+   cat <<'HELP'
+swin ui                     Open the terminal editor
+swin config [KEY [VALUE]]   Print or change saved preferences
+swin config path | reset    Show the file path or restore defaults
+swin status                 Show session, startup and integration status
+swin start | stop | restart Change this session
+swin on | off               Change this session and startup
+swin build                  Build from source and run tests
+swin install | uninstall    Add or remove personal launchers
+swin refresh                Update launchers without changing startup
+swin diagnose | mouse       Collect performance or wheel data
+HELP
+   ;;
+ status)
+   printf 'swin: %s, startup: %s\n' "$(ctl is-active "$unit" || :)" "$(ctl is-enabled "$unit" || :)"
+   if [[ -f ${XDG_RUNTIME_DIR:-/run/user/$UID}/swin/ready ]]; then echo "Session ready"; else echo "Session off"; fi
+   for group in smooth quick scroll; do
+     f=$HOME/.local/lib/sly-$group/files.json
+     if [[ -f "$f" ]]; then echo "$group: installed"; else echo "$group: absent"; fi
+   done;;
+ on|enable) ctl enable --now "$unit";;
+ off|disable) ctl disable --now "$unit";;
+ start|stop|restart) ctl "$1" "$unit";;
+ build)
+   if "$packaged"; then echo "Rebuild with makepkg from the source tree." >&2; exit 1; fi
+   for manifest in Cargo.toml glass/Cargo.toml scroll/Cargo.toml; do
+     cargo test --manifest-path "$manifest"
+     cargo build --release --manifest-path "$manifest"
+   done;;
+ install|refresh)
+   (( EUID != 0 )) || { echo 'Do not install as root'; exit 1; }
+   check_layout
+   if [[ -e $link || -L $link ]]; then
+     [[ $(readlink -f "$link") == "$root/swin" ]] || { echo "Already exists: $link"; exit 1; }
+   fi
+   if [[ -L $dest ]] || { [[ -e $dest ]] && ! cmp -s swin.service "$dest"; }; then
+     echo "Check existing unit: $dest"; exit 1
+   fi
+   ./desktop check
+   if [[ $command == refresh ]]; then
+     [[ -f $HOME/.local/lib/sly-smooth/files.json ]] || { echo 'Run swin install first.' >&2; exit 1; }
+     if ! "$packaged" && [[ ! -e $link || ! -e $dest ]]; then echo 'Run ./swin install first.' >&2; exit 1; fi
+     exec ./desktop install
+   fi
+   if ! "$packaged"; then
+     mkdir -p "$HOME/.local/bin"
+     [[ -e $link ]] || ln -s "$root/swin" "$link"
+     install -Dm644 swin.service "$dest"
+   fi
+   ./desktop install
+   ctl enable --now "$unit";;
+ uninstall)
+   "$root/swin" undo
+   if ! "$packaged" && [[ -L $link && $(readlink -f "$link") == "$root/swin" ]]; then rm "$link"; fi;;
+ undo)
+   check_layout
+   if ! "$packaged" && { [[ -L $dest ]] || ! cmp -s swin.service "$dest"; }; then echo "Missing or edited: $dest"; exit 1; fi
+   ./desktop check-undo
+   ctl disable --now "$unit"
+   ./desktop undo
+   if ! "$packaged"; then rm -f "$dest"; fi
+   ctl daemon-reload;;
+ diagnose|mouse) exec "./bench/$1";;
+ *) echo 'Unknown command. Run swin --help.' >&2; exit 2;;
+esac

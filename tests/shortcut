@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""Offline regression checks for desktop shortcut handling."""
+import contextlib
+import copy
+import json
+import os
+from pathlib import Path
+import runpy
+import subprocess
+import sys
+import tempfile
+import types
+import unittest
+from unittest.mock import patch
+
+DESKTOP = Path(sys.argv.pop(1)).resolve() if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "desktop"
+ID = "org.kde.plasma-systemmonitor.desktop"
+ACTIONS = ("_launch", "overview", "history", "processes", "applications")
+
+
+def rows():
+    return [[name, name, ID, "System Monitor", "default", "Default Context",
+             [0x11000000] if name == "_launch" else [],
+             [0x11000000] if name == "_launch" else []] for name in ACTIONS]
+
+
+class ShortcutTests(unittest.TestCase):
+    def setUp(self):
+        self.stack = contextlib.ExitStack()
+        self.addCleanup(self.stack.close)
+        self.home = Path(self.stack.enter_context(tempfile.TemporaryDirectory()))
+        self.stack.enter_context(patch.dict(os.environ, {
+            "HOME": str(self.home), "XDG_DATA_HOME": "", "XDG_CONFIG_HOME": ""
+        }))
+        self.stack.enter_context(patch("pwd.getpwuid", return_value=types.SimpleNamespace(pw_dir=str(self.home))))
+        self.calls = []
+        self.rows = rows()
+        self.lost = False
+        self.delay = 0
+        self.cleaned = False
+        self.stack.enter_context(patch("subprocess.run", side_effect=self.run_fake))
+        self.stack.enter_context(patch("time.sleep"))
+        self.module = runpy.run_path(str(DESKTOP))
+        self.g = self.module["main"].__globals__
+        self.menu = self.home / ".local/share/applications" / ID
+        self.shortcut = self.home / ".local/share/kglobalaccel" / ID
+        self.content = ("[Desktop Entry]\nX-KDE-Shortcuts=Meta+Esc\n" +
+                        "".join(f"[Desktop Action {a}]\n" for a in ACTIONS[1:])).encode()
+        self.g["APPS"] = {"quick": ("plasma-systemmonitor",)}
+        self.g["LIBS"] = {"quick": ()}
+        self.g["files_for"] = lambda group, base: {
+            self.menu: (self.content, 0o644), self.shortcut: (self.content, 0o644)
+        }
+
+    def run_fake(self, cmd, **kwargs):
+        self.calls.append(list(cmd))
+        if cmd[0] == "busctl":
+            method = cmd[cmd.index("org.kde.kglobalaccel.Component") + 1]
+            if method == "cleanUp":
+                self.cleaned = True
+                if self.lost:
+                    raise subprocess.TimeoutExpired(cmd, 3)
+                data = [True]
+            elif method == "allShortcutInfos":
+                if self.cleaned and self.delay:
+                    self.delay -= 1
+                    raise subprocess.CalledProcessError(1, cmd)
+                data = [copy.deepcopy(self.rows)]
+            else:
+                raise AssertionError(method)
+            return subprocess.CompletedProcess(cmd, 0, json.dumps({"data": data}), "")
+        if cmd[0] in ("kbuildsycoca6", "systemctl"):
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+        raise AssertionError(cmd)
+
+    def test_xdg_paths(self):
+        config, data = self.home / "cfg", self.home / "data"
+        for config_env, data_env, expected_config, expected_data in (
+            (str(config), str(data), config, data),
+            ("relative", "relative", self.home / ".config", self.home / ".local/share"),
+        ):
+            with patch.dict(os.environ, XDG_CONFIG_HOME=config_env, XDG_DATA_HOME=data_env):
+                mod = runpy.run_path(str(DESKTOP))
+                self.assertEqual(mod["MONITOR_SHORTCUT"], expected_data / "kglobalaccel" / ID)
+                self.assertEqual(mod["DOLPHIN_UNIT"].parents[3], expected_config)
+
+    def test_defaults_and_custom_keys(self):
+        self.assertTrue(self.module["default_monitor_shortcuts"]())
+        for change in ("custom", "missing", "duplicate", "default"):
+            self.rows = rows()
+            if change == "custom":
+                self.rows[0][6] = [123]
+            elif change == "missing":
+                self.rows.pop()
+            elif change == "duplicate":
+                self.rows[1] = self.rows[2]
+            else:
+                self.rows[1][7] = [123]
+            self.assertFalse(self.module["default_monitor_shortcuts"](), change)
+        self.assertFalse(any("cleanUp" in c for c in self.calls))
+
+    def test_install_refresh_and_conflict(self):
+        main = self.module["main"]
+        main("install")
+        self.assertTrue(self.shortcut.is_file())
+        self.calls.clear()
+        main("install")
+        self.assertFalse(any("cleanUp" in c for c in self.calls))
+        self.calls.clear()
+        main("refresh-shortcut")
+        self.assertEqual(sum("cleanUp" in c for c in self.calls), 1)
+        self.shortcut.write_text("user edited")
+        self.calls.clear()
+        with self.assertRaises(SystemExit):
+            main("refresh-shortcut")
+        self.assertEqual(self.shortcut.read_text(), "user edited")
+        self.assertFalse(self.calls)
+
+    def test_lost_reply_and_reindex(self):
+        self.module["main"]("install")
+        self.calls.clear()
+        self.cleaned = False
+        self.lost = True
+        self.delay = 12
+        self.module["main"]("refresh-shortcut")
+        self.assertEqual(sum("cleanUp" in c for c in self.calls), 1)
+        self.assertEqual(sum(c[0] == "kbuildsycoca6" for c in self.calls), 2)
+        self.assertTrue(self.module["default_monitor_shortcuts"]())
+
+    def test_custom_keys_preserved_on_refresh(self):
+        self.module["main"]("install")
+        self.rows[0][6] = [123]
+        self.calls.clear()
+        self.module["main"]("refresh-shortcut")
+        self.assertFalse(any("cleanUp" in c for c in self.calls))
+
+
+if __name__ == "__main__":
+    unittest.main()
