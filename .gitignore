@@ -6,3 +6,5 @@ __pycache__/
 /packaging/arch/pkg/
 /packaging/arch/*.tar.*
 /packaging/arch/*.log
+
+/packaging/deb/out/
