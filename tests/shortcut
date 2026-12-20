@@ -116,6 +116,43 @@ class ShortcutTests(unittest.TestCase):
         self.assertEqual(self.shortcut.read_text(), "user edited")
         self.assertFalse(self.calls)
 
+    def test_xdg_open_header_survives_updates(self):
+        main = self.module["main"]
+        main("install")
+        header = b"#!/usr/bin/env xdg-open\n"
+        self.shortcut.write_bytes(header + self.content)
+        self.shortcut.chmod(0o744)
+        self.calls.clear()
+        main("check")
+        main("install")
+        main("install")
+        self.assertEqual(self.shortcut.read_bytes(), header + self.content)
+        self.assertEqual(self.shortcut.stat().st_mode & 0o777, 0o744)
+        self.assertFalse(any("cleanUp" in c for c in self.calls))
+        main("undo")
+        self.assertFalse(self.shortcut.exists())
+
+    def test_xdg_open_does_not_authorize_other_edits(self):
+        main = self.module["main"]
+        header = b"#!/usr/bin/env xdg-open\n"
+        self.shortcut.parent.mkdir(parents=True)
+        self.shortcut.write_bytes(header + self.content)
+        with self.assertRaises(SystemExit):
+            main("install")
+        self.shortcut.unlink()
+        main("install")
+        for data in (header + self.content.replace(b"Meta+Esc", b"Meta+F1"),
+                     header + self.content + b"Exec=other\n",
+                     header + header + self.content, b"#!/bin/sh\n" + self.content):
+            self.shortcut.write_bytes(data)
+            with self.assertRaises(SystemExit):
+                main("install")
+            self.assertEqual(self.shortcut.read_bytes(), data)
+        self.shortcut.write_bytes(self.content)
+        self.menu.write_bytes(header + self.content)
+        with self.assertRaises(SystemExit):
+            main("install")
+
     def test_lost_reply_and_reindex(self):
         self.module["main"]("install")
         self.calls.clear()
