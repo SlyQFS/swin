@@ -141,8 +141,10 @@ struct Fixture : QObject {
             qPrintable(v->objectName()), (long long)animated.size(), timers);
     check(near(y(v), lo + notch()), "dual angle/pixel wheel must count once");
     check(first > 0 && first < notch(), "immediate partial first step");
-    if (window == scene)
+    if (window == scene) {
+      check(first <= notch() / 4, "oversized initial Monitor step");
       check(!animated.isEmpty(), "missing Quick animation frames");
+    }
     check(positions.size() >= 3 &&
               std::is_sorted(positions.begin(), positions.end()),
           "monotone intermediate positions");
@@ -239,6 +241,17 @@ Item {
   Fixture probe(w.windowHandle(), w.quickWindow(), &w);
   probe.exercise(get(w.rootObject(), side ? "categories" : "landing"),
                  {24, 210});
+  if (!side) {
+    auto *page = get(w.rootObject(), "landing");
+    page->setProperty("contentHeight", page->height() + 37);
+    page->setProperty("bottomMargin", 6);
+    page->setProperty("contentY", 0);
+    waitMs(25);
+    check(probe.wheel({24, 210}), "Quick Settings wheel");
+    waitMs(220);
+    check(near(y(page), 43) && page->property("atYEnd").toBool(),
+          "Quick Settings must reach its bottom margin in one notch");
+  }
 }
 
 static void monitor(const QTemporaryDir &dir) {

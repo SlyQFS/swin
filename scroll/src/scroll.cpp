@@ -42,6 +42,10 @@ class Scroll final : public QObject {
     return item->isVisible() && item->isEnabled() && item->opacity() >= .01 &&
            item->contains(item->mapFromScene(point));
   }
+  static double upperBound(QQuickItem *item, double origin) {
+    return origin + item->property("contentHeight").toDouble() - item->height() +
+           item->property("bottomMargin").toDouble();
+  }
   Hit pick(QQuickItem *root, const QPointF &point) const {
     for (auto type :
          {"QQuickSlider", "QQuickSpinBox", "QQuickComboBox", "QQuickTextInput",
@@ -63,7 +67,7 @@ class Scroll final : public QObject {
         return hit;
     }
     if (!root->inherits("QQuickFlickable") ||
-        root->property("contentHeight").toDouble() <= root->height())
+        upperBound(root, 0) <= 0)
       return {};
     if (!root->property("interactive").toBool() ||
         root->property("dragging").toBool() || root->property("flicking").toBool())
@@ -88,7 +92,7 @@ class Scroll final : public QObject {
       return;
     }
     auto lo = view->property("originY").toDouble();
-    auto hi = lo + view->property("contentHeight").toDouble() - view->height();
+    auto hi = upperBound(view, lo);
     if (!std::isfinite(lo) || !std::isfinite(hi) || hi <= lo) {
       stop();
       return;
@@ -97,7 +101,10 @@ class Scroll final : public QObject {
     // Let the first wheel event move the view immediately. Once rendering,
     // filter small variations in callback time but never replay missed frames.
     const double gap = actual - sampleTime;
-    if (sampleTime >= 0 && gap > period * .55 && gap < period * 1.45)
+    // Quick can render its second frame early. Apply the same bounded
+    // phase correction there to avoid repeating the first table offset.
+    const bool starting = monitor && sampleTime < period * .55;
+    if (sampleTime >= 0 && (starting || gap > period * .55) && gap < period * 1.45)
       phase = std::clamp(phase + period + .2 * (actual - phase - period),
                          actual - period * .35, actual + period * .35);
     else
@@ -208,7 +215,7 @@ class Scroll final : public QObject {
       return false;
     double y = v->property("contentY").toDouble(),
            lo = v->property("originY").toDouble(),
-           hi = lo + v->property("contentHeight").toDouble() - v->height();
+           hi = upperBound(v, lo);
     if (!std::isfinite(y) || !std::isfinite(lo) || !std::isfinite(hi) ||
         hi <= lo || y < lo - .5 || y > hi + .5)
       return false;
@@ -265,6 +272,9 @@ class Scroll final : public QObject {
         timer.start();
       }
       tick();
+      // The immediate wheel response is not a rendered Quick frame.
+      if (q)
+        sampleTime = -1;
     }
     if (qEnvironmentVariableIsSet("SLY_DEBUG"))
       fprintf(stderr,
