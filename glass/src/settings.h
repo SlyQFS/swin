@@ -8,8 +8,15 @@
 #include <QQuickItem>
 #include <QQuickWidget>
 #include <QSGRendererInterface>
+#include <QSignalMapper>
 #include <QSet>
 #include <QTimer>
+#include <QScopedValueRollback>
+#include <utility>
+
+#ifndef SLY_GLASS_VISIT
+#define SLY_GLASS_VISIT() ((void)0)
+#endif
 
 // The sidebar clears its own scene. Transparent KCM pages use the host tint.
 // Tinting those pages again can turn the whole content area opaque.
@@ -17,7 +24,9 @@ class SettingsGlass final : public QObject {
   QPointer<QWidget> host;
   QPointer<QWindow> blurred;
   QTimer pending;
+  QSignalMapper colors;
   QSet<QQuickItem *> watched;
+  QSet<QQuickItem *> dirty;
   QHash<QQuickItem *, QColor> changed;
   struct ClearColor {
     QColor original;
@@ -26,6 +35,8 @@ class SettingsGlass final : public QObject {
   QHash<QQuickWidget *, ClearColor> clears;
   const int opacity;
   int retries = 0;
+  bool fullScan = true;
+  bool applying = false;
 
   QColor tint() const {
     auto color = host->palette().window().color();
@@ -34,11 +45,23 @@ class SettingsGlass final : public QObject {
   }
 
   void schedule() {
+    if (applying)
+      return;
+    fullScan = true;
+    if (!pending.isActive())
+      pending.start(0);
+  }
+
+  void scheduleBranch(QQuickItem *item) {
+    if (applying)
+      return;
+    dirty.insert(item);
     if (!pending.isActive())
       pending.start(0);
   }
 
   void scan(QQuickItem *item, int depth = 0) {
+    SLY_GLASS_VISIT();
     if (!item || depth > 48 || !item->isVisible() ||
         item->inherits("QQuickItemView") || item->inherits("QQuickTableView") ||
         item->inherits("QQuickAbstractButton") || item->inherits("QQuickText"))
@@ -48,9 +71,11 @@ class SettingsGlass final : public QObject {
       watched.insert(item);
       connect(item, &QObject::destroyed, this, [this, item] {
         watched.remove(item);
+        dirty.remove(item);
         changed.remove(item);
       });
-      connect(item, &QQuickItem::visibleChildrenChanged, this, &SettingsGlass::schedule);
+      connect(item, &QQuickItem::visibleChildrenChanged, this,
+              [this, item] { scheduleBranch(item); });
     }
     if (item->z() < 0 && item->inherits("QQuickRectangle")) {
       auto context = QQmlEngine::contextForObject(item);
@@ -64,8 +89,10 @@ class SettingsGlass final : public QObject {
           color.setAlphaF(0);
           item->setProperty("color", color);
         }
-        if (fresh)
-          connect(item, SIGNAL(colorChanged()), &pending, SLOT(start()));
+        if (fresh) {
+          colors.setMapping(item, item);
+          connect(item, SIGNAL(colorChanged()), &colors, SLOT(map()));
+        }
       }
     }
     for (auto child : item->childItems())
@@ -95,6 +122,7 @@ class SettingsGlass final : public QObject {
   void apply() {
     if (!host || !host->isVisible() || !host->windowHandle())
       return;
+    QScopedValueRollback<bool> guard(applying, true);
     auto win = host->windowHandle();
     if (host->palette().window().color().lightness() >= 100 ||
         win->format().alphaBufferSize() == 0) {
@@ -113,6 +141,8 @@ class SettingsGlass final : public QObject {
       blurred = win;
       host->update();
     }
+    const bool scanAll = std::exchange(fullScan, false);
+    const auto branches = std::exchange(dirty, QSet<QQuickItem *>{});
     for (auto widget : host->findChildren<QQuickWidget *>()) {
       if (!widget->isVisible() || widget->window() != host || !widget->rootObject())
         continue;
@@ -120,7 +150,8 @@ class SettingsGlass final : public QObject {
       if (!name.startsWith("Main_QML") && !name.startsWith("ApplicationItem_QML"))
         continue;
       auto scene = widget->quickWindow();
-      if (!clears.contains(widget)) {
+      const bool newWidget = !clears.contains(widget);
+      if (newWidget) {
         clears.insert(widget, ClearColor{});
         connect(widget, &QObject::destroyed, this, [this, widget] { clears.remove(widget); });
         connect(scene, &QQuickWindow::colorChanged, this, &SettingsGlass::schedule);
@@ -136,7 +167,29 @@ class SettingsGlass final : public QObject {
         clear.applied = software ? QColor(Qt::transparent) : tint();
       if (scene->color() != clear.applied)
         widget->setClearColor(clear.applied);
-      scan(widget->rootObject());
+      auto root = widget->rootObject();
+      if (scanAll || newWidget) {
+        scan(root);
+      } else {
+        // A parent scan already covers its dirty descendants.
+        for (auto item : branches) {
+          if (item != root && !root->isAncestorOf(item))
+            continue;
+          bool covered = false;
+          int depth = 0;
+          for (auto parent = item->parentItem(); item != root && parent; parent = parent->parentItem()) {
+            ++depth;
+            if (branches.contains(parent)) {
+              covered = true;
+              break;
+            }
+            if (parent == root)
+              break;
+          }
+          if (!covered)
+            scan(item, depth);
+        }
+      }
     }
     pending.stop();
   }
@@ -180,6 +233,9 @@ class SettingsGlass final : public QObject {
 public:
   SettingsGlass(QObject *app, int percent) : QObject(app), opacity(percent) {
     pending.setSingleShot(true);
+    connect(&colors, &QSignalMapper::mappedObject, this, [this](QObject *obj) {
+      scheduleBranch(static_cast<QQuickItem *>(obj));
+    });
     connect(&pending, &QTimer::timeout, this, &SettingsGlass::apply);
     app->installEventFilter(this);
   }

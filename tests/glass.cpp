@@ -1,3 +1,5 @@
+static int glassVisits = 0;
+#define SLY_GLASS_VISIT() (++glassVisits)
 #include "../glass/src/glass.cpp"
 #include <QPalette>
 #include <QQmlComponent>
@@ -9,6 +11,7 @@
 #include <cmath>
 #include <cstdio>
 #include <memory>
+#include <vector>
 
 // Exercise the real Qt objects. Only the compositor is a stand-in.
 static bool available = true;
@@ -254,6 +257,15 @@ int main(int argc, char **argv) {
         width: 400; height: 280
         Rectangle { objectName: "base"; anchors.fill: parent; z: -1; color: "#242936" }
         Rectangle { objectName: "control"; width: 60; height: 30; color: "#242936" }
+        Repeater { model: 120; delegate: Item { width: 1; height: 1 } }
+        Item {
+          objectName: "branch"
+          Item { objectName: "leaf"; width: 1; height: 1 }
+          Rectangle {
+            objectName: "newPage"; visible: false; z: -1
+            x: 10; y: 20; width: 180; height: 120; color: "#242936"
+          }
+        }
       }
     )", url);
     if (!module.isReady()) {
@@ -300,6 +312,107 @@ int main(int argc, char **argv) {
     view.setClearColor(Qt::transparent);
     settle();
     check(view.quickWindow()->color() == Qt::transparent, "Settings preserves a transparent KCM");
+    auto leaf = view.rootObject()->findChild<QQuickItem *>("leaf");
+    check(leaf != nullptr, "Settings test leaf exists");
+    if (leaf) {
+      glassVisits = 0;
+      for (int i = 0; i < 10; ++i) {
+        leaf->setVisible(i % 2 != 0);
+        QTest::qWait(25);
+      }
+      const auto visits = glassVisits;
+      std::fprintf(stderr, "Settings localized visibility: events=10 visits=%d\n", visits);
+      check(visits > 0 && visits < 400, "Settings scans only the changed branch");
+      check(color(base).alpha() == 0 && color(control) == dark,
+            "Settings preserves application background");
+      auto newPage = view.rootObject()->findChild<QQuickItem *>("newPage");
+      check(newPage != nullptr, "Settings test page exists");
+      if (newPage) {
+        newPage->setVisible(true);
+        settle();
+        check(color(newPage).alpha() == 0 && newPage->position() == QPointF(10, 20) &&
+                  newPage->size() == QSizeF(180, 120),
+              "Settings reveals a new page without changing geometry");
+      }
+      const QColor newBase("#303544");
+      base->setProperty("color", newBase);
+      settle();
+      auto expectedBase = newBase;
+      expectedBase.setAlpha(0);
+      check(color(base) == expectedBase, "Settings handles a changed background");
+      setHostColor(light);
+      settle();
+      check(color(base) == newBase, "Settings restores the changed background");
+      if (newPage)
+        check(color(newPage) == dark, "Settings restores the new page");
+    }
+    setHostColor(dark);
+    settle();
+    auto branch = view.rootObject()->findChild<QQuickItem *>("branch");
+    check(branch != nullptr, "Settings watched branch exists");
+    if (branch && leaf) {
+      QSignalSpy queued(branch, &QQuickItem::visibleChildrenChanged);
+      leaf->setVisible(false);
+      check(!queued.isEmpty(), "Settings queues a watched branch");
+      QPointer<QQuickItem> lifetime(branch);
+      delete branch; // Before the pending traversal runs.
+      check(lifetime.isNull(), "Settings removes the queued branch");
+      QQmlComponent replacement(view.engine());
+      replacement.setData(R"(
+        import QtQuick
+        Item {
+          Rectangle { objectName: "replacementPage"; z: -1
+            x: 12; y: 24; width: 160; height: 100; color: "#242936" }
+        }
+      )", url);
+      auto item = qobject_cast<QQuickItem *>(replacement.create());
+      check(item != nullptr, "Settings replacement created");
+      if (item) {
+        item->setVisible(false);
+        item->setParentItem(view.rootObject());
+        item->setVisible(true);
+        settle();
+        auto page = item->findChild<QQuickItem *>("replacementPage");
+        check(page && color(page).alpha() == 0 &&
+                  page->position() == QPointF(12, 24) && page->size() == QSizeF(160, 100),
+              "Settings applies replacement after queued deletion");
+        item->setVisible(false);
+        settle();
+        item->setVisible(true);
+        settle();
+        check(page && color(page).alpha() == 0, "Settings replacement survives hide and show");
+        setHostColor(light);
+        settle();
+        check(page && color(page) == dark, "Settings restores replacement color");
+        delete item;
+      }
+    }
+
+    // A branch scan must keep the same depth limit as a full scan.
+    setHostColor(dark);
+    settle();
+    std::vector<QQuickItem *> chain;
+    QQuickItem *parent = view.rootObject();
+    for (int i = 0; i < 48; ++i) {
+      auto child = new QQuickItem;
+      child->setParentItem(parent);
+      chain.push_back(child);
+      parent = child;
+    }
+    settle();
+    QQmlComponent deep(view.engine());
+    deep.setData("import QtQuick\nRectangle { z: -1; color: \"#242936\" }", url);
+    auto deepPage = qobject_cast<QQuickItem *>(deep.create());
+    check(deepPage != nullptr, "Settings deep page created");
+    if (deepPage) {
+      deepPage->setParentItem(parent);
+      settle();
+      check(color(deepPage) == dark, "Settings branch scan respects depth limit");
+      delete deepPage;
+    }
+    for (auto it = chain.rbegin(); it != chain.rend(); ++it)
+      delete *it;
+    settle();
   }
   if (failed)
     return 1;

@@ -177,11 +177,21 @@ struct Fixture : QObject {
     check(near(y(v), reverse - notch()) &&
               std::is_sorted(positions.crbegin(), positions.crend()),
           "reverse from displayed position");
+    idle(v);
 
     check(wheel(p), "start before external jump");
     v->setProperty("contentY", lo + 24);
     waitMs(205);
     check(near(y(v), lo + 24), "external contentY change");
+    idle(v);
+    check(wheel(p), "start before disabling interaction");
+    v->setProperty("interactive", false);
+    const auto disabled = y(v);
+    waitMs(205);
+    check(near(y(v), disabled), "disabled interaction cancels animation");
+    check(!wheel(p), "wheel on disabled view");
+    idle(v);
+    v->setProperty("interactive", true);
     check(wheel(p), "start before drag");
     if (outer) {
       check(near(y(outer), 0), "wheel moved parent instead of child");

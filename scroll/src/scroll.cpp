@@ -86,6 +86,7 @@ class Scroll final : public QObject {
   }
   void tick() {
     if (!view || !view->isVisible() || !view->isEnabled() ||
+        !view->property("interactive").toBool() ||
         view->property("dragging").toBool() || view->property("flicking").toBool() ||
         std::abs(view->property("contentY").toDouble() - last) > 0.6) {
       stop();
