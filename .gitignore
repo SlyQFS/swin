@@ -8,3 +8,4 @@ __pycache__/
 /packaging/arch/*.log
 
 /packaging/deb/out/
+/packaging/rpm/out/

@@ -1,5 +1,5 @@
 pkgname=swin
-pkgver=1.2.1
+pkgver=1.2.2
 pkgrel=1
 pkgdesc='Per-application Qt animation timing, wheel smoothing and blur for KDE Plasma 6'
 arch=(x86_64)
@@ -10,7 +10,7 @@ optdepends=('dolphin: Smooth' 'kate: Smooth' 'ark: Smooth' 'konsole: Smooth'
             'gwenview: Smooth' 'systemsettings: Scroll and Glass' 'plasma-systemmonitor: Smooth, Scroll and Glass')
 options=(!debug !lto)
 source=("$pkgname-$pkgver.tar.gz")
-sha256sums=('93f407a738ed29ca476e956819428b7caf484883f38a37cb6fc79a9f8af3f205')
+sha256sums=('c873209c895dd7cb175a289ad7e5b45923b6b946116b823ea57fd088b7ed2ee2')
 
 build() {
     cd "$pkgname-$pkgver"

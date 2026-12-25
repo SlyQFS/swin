@@ -9,7 +9,7 @@ tmp=$(mktemp "$out.XXXXXX")
 trap 'rm -f -- "$tmp"' EXIT
 tar --format=gnu --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 \
     --mode='u+rwX,go+rX,go-w' --transform="flags=r;s,^,$name/," \
-    -cf - README.md packaging/deb/build.sh docs/{swin,terminal}.svg docs/settings.png Cargo.{toml,lock} build.rs src/*.{rs,cpp} \
+    -cf - README.md packaging/deb/build.sh packaging/rpm/build.sh packaging/rpm/swin.spec docs/{swin,terminal}.svg docs/settings.png Cargo.{toml,lock} build.rs src/*.{rs,cpp} \
     {glass,scroll}/{Cargo.toml,Cargo.lock,build.rs,src/lib.rs,src/*.cpp} \
     glass/src/settings.h swin swin.service install.sh desktop preferences.py tui.py \
     preview compare bench/{*.cpp,*.h,diagnose,gpu-apps,modes,monitor,mouse,quick,reports.sh,resources,settings} \

@@ -4,7 +4,14 @@
 
 <p align="center">
   <strong>Прокрутка, анимации и размытие в KDE Plasma 6</strong><br>
-  <a href="#arch">Arch Linux</a>　·　<a href="#source">Сборка</a>　·　<a href="#terminal">Настройки</a>　·　<a href="#measure">Замеры</a>　·　<a href="#remove">Удаление</a>
+  <a href="https://github.com/SlyQFS/swin/releases/latest"><img src="https://img.shields.io/github/v/release/SlyQFS/swin?style=flat-square&color=b6a3fe&label=release" alt="Release"></a>
+  <img src="https://img.shields.io/badge/Plasma-6%20%7C%20Wayland-3daee9?style=flat-square" alt="Plasma 6 | Wayland">
+  <img src="https://img.shields.io/badge/Qt-6.8%2B-41cd52?style=flat-square" alt="Qt 6.8+">
+  <img src="https://img.shields.io/badge/packages-Arch%20%7C%20Debian%20%7C%20Fedora-6e7681?style=flat-square" alt="Arch | Debian | Fedora">
+</p>
+
+<p align="center">
+  <a href="#arch">Arch Linux</a>　·　<a href="#deb">Debian / Ubuntu</a>　·　<a href="#fedora">Fedora</a>　·　<a href="#source">Сборка</a>　·　<a href="#terminal">Настройки</a>　·　<a href="#measure">Замеры</a>　·　<a href="#remove">Удаление</a>　·　<a href="https://github.com/SlyQFS/swin/releases">Релизы</a>
 </p>
 
 В **swin** частота анимаций Dolphin, отклик колеса в System Settings и размытие в System Monitor настраиваются отдельно. Изменения действуют только в выбранных приложениях. Компоновкой окон по-прежнему занимается KWin.
@@ -13,10 +20,10 @@
 
 ## Установка
 
-**Arch Linux · x86_64** &nbsp; Из каталога с собранным пакетом
+**Arch Linux · x86_64** &nbsp; Из [релизов GitHub](https://github.com/SlyQFS/swin/releases/latest) или локального каталога
 
 ```bash
-sudo pacman -U ./swin-1.2.1-1-x86_64.pkg.tar.zst
+sudo pacman -U ./swin-1.2.2-1-x86_64.pkg.tar.zst
 swin install
 swin ui
 ```
@@ -34,22 +41,57 @@ sudo pacman -Syu --needed base-devel rust
 swin install
 ```
 
-Без флагов `./package.sh` оставляет пакет в `packaging/arch/`. В архиве `swin-1.2.1-1.src.tar.gz` уже есть PKGBUILD и исходный архив. После распаковки в каталоге с PKGBUILD достаточно выполнить `makepkg -si` и `swin install`.
+Без флагов `./package.sh` оставляет пакет в `packaging/arch/`. В архиве `swin-1.2.2-1.src.tar.gz` уже есть PKGBUILD и исходный архив. После распаковки в каталоге с PKGBUILD достаточно выполнить `makepkg -si` и `swin install`.
 
 </details>
 
+<a id="deb"></a>
+
+**Debian / Ubuntu · amd64** &nbsp; Из [релизов GitHub](https://github.com/SlyQFS/swin/releases/latest)
+
+```bash
+sudo apt install ./swin_1.2.2_amd64.deb
+swin install
+swin ui
+```
+
 <details>
-<summary><strong>Сборка пакета для Debian и Ubuntu (.deb)</strong></summary>
+<summary><strong>Сборка пакета .deb</strong></summary>
 
 В корне репозитория выполняется скрипт сборки на целевой версии Debian/Ubuntu (нужны `dpkg-deb`, Rust с поддержкой edition 2024, Cargo, C++20, pkg-config и заголовки Qt 6.8+ и KDE Frameworks 6):
 
 ```bash
 ./packaging/deb/build.sh
-sudo apt install ./packaging/deb/out/swin_1.2.1_*.deb
+sudo apt install ./packaging/deb/out/swin_1.2.2_*.deb
 swin install
 ```
 
 Готовый пакет сохраняется в `packaging/deb/out/`.
+
+</details>
+
+<a id="fedora"></a>
+
+**Fedora · x86_64** &nbsp; Из [релизов GitHub](https://github.com/SlyQFS/swin/releases/latest)
+
+```bash
+sudo dnf install ./swin-1.2.2-1.*.x86_64.rpm
+swin install
+swin ui
+```
+
+<details>
+<summary><strong>Сборка пакета .rpm</strong></summary>
+
+В корне репозитория выполняется скрипт сборки на целевой версии Fedora (нужны `rpm-build`, `cargo`, `gcc-c++`, `pkgconfig`, `qt6-qtbase-devel >= 6.8`, `qt6-qtdeclarative-devel` и `kf6-kwindowsystem-devel`):
+
+```bash
+./packaging/rpm/build.sh
+sudo dnf install ./packaging/rpm/out/swin-1.2.2-*.rpm
+swin install
+```
+
+Готовый пакет сохраняется в `packaging/rpm/out/`.
 
 </details>
 
@@ -67,7 +109,7 @@ swin install
 <details>
 <summary><strong>Совместимость и ограничения</strong></summary>
 
-- Сборка и работа проверены на Arch Linux x86_64 с Plasma 6 и Wayland. Для Arch Linux используется `pacman`, для Debian и Ubuntu доступен сборщик пакета `.deb`. Другие дистрибутивы и архитектуры отдельно не проверялись.
+- Сборка и работа проверены на Arch Linux x86_64 с Plasma 6 и Wayland. Для Arch Linux используется `pacman`, для Debian и Ubuntu доступен пакет `.deb`, для Fedora — `.rpm`. Другие дистрибутивы и архитектуры отдельно не проверялись.
 - Нужны пользовательская служба systemd, Bash, Python 3 с curses, `kbuildsycoca6` и штатные пути приложений в `/usr/bin` и `/usr/share`. Системные файлы ярлыков остаются без изменений.
 - Учитываются установленные приложения из списка ниже. После установки нового приложения выполняется `swin refresh`. Приложения из Flatpak и AppImage не подключаются.
 - Для Glass нужны тёмная палитра, прозрачная поверхность окна и эффект Blur в KWin. Принудительная непрозрачность всего окна в правилах KWin влияет и на текст. Встроенные страницы Qt Widgets могут рисовать собственный фон.
@@ -224,7 +266,7 @@ SLY_DISABLE=1 ~/.local/bin/dolphin
 | `swin on` / `swin off` | Переключение сеанса и автозапуска |
 | `swin refresh` | Обновление ярлыков с сохранением автозапуска |
 
-Системный пакет (`pacman` или `.deb`) управляет `/usr/bin/swin`, каталогом `/usr/lib/swin` и службой `/usr/lib/systemd/user/swin.service`. При сборке из исходников служба устанавливается в пользовательский каталог systemd.
+Системный пакет (`pacman`, `.deb` или `.rpm`) управляет `/usr/bin/swin`, каталогом `/usr/lib/swin` и службой `/usr/lib/systemd/user/swin.service`. При сборке из исходников служба устанавливается в пользовательский каталог systemd.
 
 Ярлыки записываются в `$XDG_DATA_HOME` (обычно `~/.local/share`). Настройки и дополнение к `plasma-dolphin.service` находятся в `$XDG_CONFIG_HOME` (обычно `~/.config`). Учитываются абсолютные пути. Перед сменой этих каталогов интеграцию следует удалить в старом окружении командой `swin uninstall`, затем установить в новом через `swin install`.
 
@@ -276,7 +318,7 @@ SLY_DISABLE=1 ~/.local/bin/dolphin
 swin uninstall
 ```
 
-Команда снимает пользовательскую интеграцию и сохраняет профиль. При локальной установке она выполняется до удаления исходников. При пакетной установке сначала отключаются все использующие swin профили, затем выполняется `sudo pacman -R swin` (или `sudo apt remove swin` для Debian/Ubuntu).
+Команда снимает пользовательскую интеграцию и сохраняет профиль. При локальной установке она выполняется до удаления исходников. При пакетной установке сначала отключаются все использующие swin профили, затем выполняется `sudo pacman -R swin` (Arch Linux), `sudo apt remove swin` (Debian/Ubuntu) или `sudo dnf remove swin` (Fedora).
 
 <details>
 <summary><strong>Разработка и тесты</strong></summary>
