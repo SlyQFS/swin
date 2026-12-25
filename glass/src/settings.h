@@ -77,12 +77,16 @@ class SettingsGlass final : public QObject {
       connect(item, &QQuickItem::visibleChildrenChanged, this,
               [this, item] { scheduleBranch(item); });
     }
-    if (item->z() < 0 && item->inherits("QQuickRectangle")) {
+    if (item->z() <= 0 && item->inherits("QQuickRectangle")) {
       auto context = QQmlEngine::contextForObject(item);
       const auto path = context ? context->baseUrl().path() : QString();
-      if (path.endsWith("/ApplicationItem.qml") || path.endsWith("/Page.qml") ||
-          path.endsWith("/AbstractApplicationHeader.qml") ||
-          path.endsWith("/ScrollView.qml") || path.endsWith("/OverlayDrawer.qml")) {
+      const bool background =
+          path.endsWith("/AbstractKCM.qml") ||
+          (item->z() < 0 &&
+           (path.endsWith("/ApplicationItem.qml") || path.endsWith("/Page.qml") ||
+            path.endsWith("/AbstractApplicationHeader.qml") ||
+            path.endsWith("/ScrollView.qml") || path.endsWith("/OverlayDrawer.qml")));
+      if (background) {
         auto color = item->property("color").value<QColor>();
         if (color.isValid() && color.alphaF() == 1 && color.lightness() < 100) {
           changed.insert(item, color);

@@ -16,7 +16,7 @@
 **Arch Linux · x86_64** &nbsp; Из каталога с собранным пакетом
 
 ```bash
-sudo pacman -U ./swin-1.2.0-2-x86_64.pkg.tar.zst
+sudo pacman -U ./swin-1.2.1-1-x86_64.pkg.tar.zst
 swin install
 swin ui
 ```
@@ -34,7 +34,22 @@ sudo pacman -Syu --needed base-devel rust
 swin install
 ```
 
-Без флагов `./package.sh` оставляет пакет в `packaging/arch/`. В архиве `swin-1.2.0-2.src.tar.gz` уже есть PKGBUILD и исходный архив. После распаковки в каталоге с PKGBUILD достаточно выполнить `makepkg -si` и `swin install`.
+Без флагов `./package.sh` оставляет пакет в `packaging/arch/`. В архиве `swin-1.2.1-1.src.tar.gz` уже есть PKGBUILD и исходный архив. После распаковки в каталоге с PKGBUILD достаточно выполнить `makepkg -si` и `swin install`.
+
+</details>
+
+<details>
+<summary><strong>Сборка пакета для Debian и Ubuntu (.deb)</strong></summary>
+
+В корне репозитория выполняется скрипт сборки на целевой версии Debian/Ubuntu (нужны `dpkg-deb`, Rust с поддержкой edition 2024, Cargo, C++20, pkg-config и заголовки Qt 6.8+ и KDE Frameworks 6):
+
+```bash
+./packaging/deb/build.sh
+sudo apt install ./packaging/deb/out/swin_1.2.1_*.deb
+swin install
+```
+
+Готовый пакет сохраняется в `packaging/deb/out/`.
 
 </details>
 
@@ -52,7 +67,7 @@ swin install
 <details>
 <summary><strong>Совместимость и ограничения</strong></summary>
 
-- Сборка и работа проверены на Arch Linux x86_64 с Plasma 6 и Wayland. Готовый пакет предназначен для pacman. Другие дистрибутивы и архитектуры отдельно не проверялись.
+- Сборка и работа проверены на Arch Linux x86_64 с Plasma 6 и Wayland. Для Arch Linux используется `pacman`, для Debian и Ubuntu доступен сборщик пакета `.deb`. Другие дистрибутивы и архитектуры отдельно не проверялись.
 - Нужны пользовательская служба systemd, Bash, Python 3 с curses, `kbuildsycoca6` и штатные пути приложений в `/usr/bin` и `/usr/share`. Системные файлы ярлыков остаются без изменений.
 - Учитываются установленные приложения из списка ниже. После установки нового приложения выполняется `swin refresh`. Приложения из Flatpak и AppImage не подключаются.
 - Для Glass нужны тёмная палитра, прозрачная поверхность окна и эффект Blur в KWin. Принудительная непрозрачность всего окна в правилах KWin влияет и на текст. Встроенные страницы Qt Widgets могут рисовать собственный фон.
@@ -209,7 +224,7 @@ SLY_DISABLE=1 ~/.local/bin/dolphin
 | `swin on` / `swin off` | Переключение сеанса и автозапуска |
 | `swin refresh` | Обновление ярлыков с сохранением автозапуска |
 
-Pacman управляет `/usr/bin/swin`, каталогом `/usr/lib/swin` и службой `/usr/lib/systemd/user/swin.service`. При сборке из исходников служба устанавливается в пользовательский каталог systemd.
+Системный пакет (`pacman` или `.deb`) управляет `/usr/bin/swin`, каталогом `/usr/lib/swin` и службой `/usr/lib/systemd/user/swin.service`. При сборке из исходников служба устанавливается в пользовательский каталог systemd.
 
 Ярлыки записываются в `$XDG_DATA_HOME` (обычно `~/.local/share`). Настройки и дополнение к `plasma-dolphin.service` находятся в `$XDG_CONFIG_HOME` (обычно `~/.config`). Учитываются абсолютные пути. Перед сменой этих каталогов интеграцию следует удалить в старом окружении командой `swin uninstall`, затем установить в новом через `swin install`.
 
@@ -261,7 +276,7 @@ Pacman управляет `/usr/bin/swin`, каталогом `/usr/lib/swin` и
 swin uninstall
 ```
 
-Команда снимает пользовательскую интеграцию и сохраняет профиль. При локальной установке она выполняется до удаления исходников. При пакетной установке сначала отключаются все использующие swin профили, затем выполняется `sudo pacman -R swin`.
+Команда снимает пользовательскую интеграцию и сохраняет профиль. При локальной установке она выполняется до удаления исходников. При пакетной установке сначала отключаются все использующие swin профили, затем выполняется `sudo pacman -R swin` (или `sudo apt remove swin` для Debian/Ubuntu).
 
 <details>
 <summary><strong>Разработка и тесты</strong></summary>

@@ -413,6 +413,54 @@ int main(int argc, char **argv) {
     for (auto it = chain.rbegin(); it != chain.rend(); ++it)
       delete *it;
     settle();
+
+    // Unframed KCMs (e.g. ScrollViewKCM / Desktop Effects) draw their view
+    // background from AbstractKCM.qml with default z == 0.
+    QQuickWidget kcmView(&host);
+    kcmView.resize(400, 280);
+    QQmlComponent kcmModule(kcmView.engine());
+    const QUrl kcmUrl("qrc:/AbstractKCM.qml");
+    kcmModule.setData(R"(
+      import QtQuick
+      Item {
+        width: 400; height: 280
+        Rectangle { objectName: "kcmBg"; anchors.fill: parent; color: "#242936" }
+        Rectangle { objectName: "kcmForeground"; z: 1; width: 40; height: 20; color: "#242936" }
+      }
+    )", kcmUrl);
+    if (!kcmModule.isReady()) {
+      std::fprintf(stderr, "%s\n", qPrintable(kcmModule.errorString()));
+      return 1;
+    }
+    auto kcmRoot = qobject_cast<QQuickItem *>(kcmModule.create());
+    check(kcmRoot != nullptr, "Settings KCM root created");
+    if (kcmRoot) {
+      QQmlComponent mainWrap(kcmView.engine());
+      const QUrl mainUrl("qrc:/Main.qml");
+      mainWrap.setData(R"(
+        import QtQuick
+        Item { width: 400; height: 280 }
+      )", mainUrl);
+      if (mainWrap.isReady()) {
+        auto mainRoot = qobject_cast<QQuickItem *>(mainWrap.create());
+        if (mainRoot) {
+          kcmRoot->setParentItem(mainRoot);
+          kcmView.setContent(mainUrl, &mainWrap, mainRoot);
+          kcmView.show();
+          settle();
+          auto kcmBg = kcmRoot->findChild<QQuickItem *>("kcmBg");
+          auto kcmFg = kcmRoot->findChild<QQuickItem *>("kcmForeground");
+          check(kcmBg && color(kcmBg).alpha() == 0,
+                "Settings clears unframed AbstractKCM background at z=0");
+          check(kcmFg && color(kcmFg) == dark,
+                "Settings keeps AbstractKCM foreground items opaque");
+          setHostColor(light);
+          settle();
+          check(kcmBg && color(kcmBg) == dark,
+                "Settings restores AbstractKCM background on a light theme");
+        }
+      }
+    }
   }
   if (failed)
     return 1;
