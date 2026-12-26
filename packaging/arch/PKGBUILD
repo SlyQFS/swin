@@ -3,6 +3,7 @@ pkgver=1.2.2
 pkgrel=1
 pkgdesc='Per-application Qt animation timing, wheel smoothing and blur for KDE Plasma 6'
 arch=(x86_64)
+license=(GPL-3.0-only)
 depends=(bash coreutils gawk gcc-libs glibc kservice kwindowsystem procps-ng python
          'qt6-base>=6.8' qt6-declarative systemd)
 makedepends=(cargo gcc pkgconf)
@@ -10,7 +11,7 @@ optdepends=('dolphin: Smooth' 'kate: Smooth' 'ark: Smooth' 'konsole: Smooth'
             'gwenview: Smooth' 'systemsettings: Scroll and Glass' 'plasma-systemmonitor: Smooth, Scroll and Glass')
 options=(!debug !lto)
 source=("$pkgname-$pkgver.tar.gz")
-sha256sums=('c873209c895dd7cb175a289ad7e5b45923b6b946116b823ea57fd088b7ed2ee2')
+sha256sums=('286cc97fe0e015553448d1c8bb775175576b0ac7458d1b8444fe533428ada055')
 
 build() {
     cd "$pkgname-$pkgver"
@@ -50,5 +51,6 @@ package() {
     ln -s ../lib/swin/swin "$pkgdir/usr/bin/swin"
     install -Dm644 swin.service "$pkgdir/usr/lib/systemd/user/swin.service"
     install -Dm644 README.md "$pkgdir/usr/share/doc/swin/README.md"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/swin/LICENSE"
     install -Dm644 -t "$pkgdir/usr/share/doc/swin/docs" docs/{swin,terminal}.svg docs/settings.png
 }

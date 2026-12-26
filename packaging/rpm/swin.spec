@@ -4,7 +4,7 @@ Name:           swin
 Version:        %{swin_version}
 Release:        1%{?dist}
 Summary:        Per-application Qt animation timing, wheel smoothing and blur for KDE Plasma 6
-License:        LicenseRef-None
+License:        GPL-3.0-only
 URL:            https://github.com/SlyQFS/swin
 Source0:        swin-%{version}.tar.gz
 
@@ -52,6 +52,7 @@ install -Dm644 README.md "%{buildroot}/usr/share/doc/swin/README.md"
 install -Dm644 -t "%{buildroot}/usr/share/doc/swin/docs" docs/swin.svg docs/terminal.svg docs/settings.png
 
 %files
+%license LICENSE
 /usr/bin/swin
 /usr/lib/swin
 /usr/lib/systemd/user/swin.service

@@ -21,6 +21,7 @@ install -d "$stage/usr/bin" "$stage/DEBIAN"
 ln -s ../lib/swin/swin "$stage/usr/bin/swin"
 install -Dm644 swin.service "$stage/usr/lib/systemd/user/swin.service"
 install -Dm644 README.md "$stage/usr/share/doc/swin/README.md"
+install -Dm644 LICENSE "$stage/usr/share/doc/swin/LICENSE"
 install -Dm644 -t "$stage/usr/share/doc/swin/docs" docs/{swin,terminal}.svg docs/settings.png
 cat > "$stage/DEBIAN/control" <<CONTROL
 Package: swin
