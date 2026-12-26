@@ -26,43 +26,43 @@
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/SlyQFS/swin/main/docs/terminal.svg" width="760" alt="Терминальный редактор swin">
-  <br><sub>Редактор настроек: swin ui</sub>
+  <br><sub>swin ui</sub>
 </p>
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/SlyQFS/swin/main/docs/settings.png" width="760" alt="System Settings с размытием фона">
-  <br><sub>System Settings · Wayland · Glass 80%</sub>
+  <br><sub>System Settings · Glass 80%</sub>
 </p>
 
 ## Установка
 
 
-- **Arch Linux:** [релиз](https://github.com/SlyQFS/swin/releases/latest).
+**Arch Linux:**
 
-  ```bash
-  sudo pacman -U ./swin-*-x86_64.pkg.tar.zst
-  ```
+```bash
+sudo pacman -U ./swin-*-x86_64.pkg.tar.zst
+```
 
-- **Debian / Ubuntu:** [релиз](https://github.com/SlyQFS/swin/releases/latest).
+**Debian / Ubuntu:**
 
-  ```bash
-  sudo apt install ./swin_*_amd64.deb
-  ```
+```bash
+sudo apt install ./swin_*_amd64.deb
+```
 
-- **Fedora:** [релиз](https://github.com/SlyQFS/swin/releases/latest)
+**Fedora:**
 
-  ```bash
-  sudo dnf install ./swin-*.fc42.x86_64.rpm
-  ```
+```bash
+sudo dnf install ./swin-*.fc42.x86_64.rpm
+```
 
 ## Сборка из исходников
 
-  ```bash
-  git clone https://github.com/SlyQFS/swin.git
-  cd swin
-  ./install.sh
-  ~/.local/bin/swin ui
-  ```
+```bash
+git clone https://github.com/SlyQFS/swin.git
+cd swin
+./install.sh
+~/.local/bin/swin ui
+```
 
 ## Применение
 
@@ -87,7 +87,7 @@ swin config settings_opacity 80
 
 ## Удаление
 
-Чтобы удалить интеграцию с сохранением профиля используйте  `swin uninstall` и удалите swin в пакетном менеджере.
+Чтобы удалить используйте  `swin uninstall` и удалите swin в пакетном менеджере.
 
 
 ## Лицензия

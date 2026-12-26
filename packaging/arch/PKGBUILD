@@ -11,7 +11,7 @@ optdepends=('dolphin: Smooth' 'kate: Smooth' 'ark: Smooth' 'konsole: Smooth'
             'gwenview: Smooth' 'systemsettings: Scroll and Glass' 'plasma-systemmonitor: Smooth, Scroll and Glass')
 options=(!debug !lto)
 source=("$pkgname-$pkgver.tar.gz")
-sha256sums=('286cc97fe0e015553448d1c8bb775175576b0ac7458d1b8444fe533428ada055')
+sha256sums=('c8182ab1182b2d8e4cdc3141c2c7e36c68d11792e014ee1d33e7f3fa5e11744e')
 
 build() {
     cd "$pkgname-$pkgver"
